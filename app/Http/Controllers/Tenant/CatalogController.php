@@ -15,10 +15,12 @@ class CatalogController extends Controller
     {
         // Registrar visita general al catálogo (1 por sesión)
         if (!session()->has('visited_catalog')) {
-            Cache::increment('catalog_visits_' . tenant('id'));
+            $tenant = tenant();
+            $visits = $tenant->catalog_visits ?? 0;
+            $tenant->update(['catalog_visits' => $visits + 1]);
             session()->put('visited_catalog', true);
         }
-        $catalogVisits = Cache::get('catalog_visits_' . tenant('id'), 0);
+        $catalogVisits = tenant('catalog_visits') ?? 0;
 
         $query = Product::with('category')
             ->where('status', true);
