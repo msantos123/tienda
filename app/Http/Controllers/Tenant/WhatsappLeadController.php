@@ -100,6 +100,9 @@ class WhatsappLeadController extends Controller
         $price = $product->sale_price ?? $product->price ?? 0;
         $totalAmount = $price * $validated['quantity'];
 
+        // Incrementar métricas de ventas
+        $product->increment('sales_count', $validated['quantity']);
+
         // Crear Lead
         $lead = WhatsappLead::create([
             'product_id' => $product->id,
@@ -170,6 +173,9 @@ class WhatsappLeadController extends Controller
             $product = Product::with('attributeValues.attribute')->findOrFail($item['product_id']);
             $price = $product->sale_price ?? $product->price ?? 0;
             $totalAmount = $price * $item['quantity'];
+
+            // Incrementar métricas de ventas
+            $product->increment('sales_count', $item['quantity']);
 
             $lead = WhatsappLead::create([
                 'product_id' => $product->id,

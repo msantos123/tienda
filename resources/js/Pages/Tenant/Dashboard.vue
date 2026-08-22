@@ -36,16 +36,29 @@
     </nav>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <!-- Welcome banner -->
-      <div class="bg-gradient-to-r from-indigo-600/20 via-purple-600/10 to-transparent border border-indigo-800/30 rounded-2xl px-8 py-8 mb-8 relative overflow-hidden">
-        <div class="absolute top-0 right-0 w-64 h-64 bg-indigo-600/5 rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
-        <div class="relative">
-          <p class="text-indigo-400 font-semibold text-sm mb-1">¡Bienvenido de vuelta!</p>
-          <h1 class="text-3xl font-extrabold text-white">{{ user.name }}</h1>
-          <p class="text-slate-400 text-sm mt-2 max-w-xl">
-            Estás en el portal exclusivo de tu empresa. Todos tus datos están aislados en el schema
-            <span class="font-mono text-indigo-400">tenant_{{ tenantId }}</span> de PostgreSQL.
-          </p>
+      <!-- Stats Charts -->
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 mb-8 relative overflow-hidden">
+        <h2 class="text-xl font-bold text-white mb-6">Rendimiento del Catálogo (Top 10)</h2>
+        
+        <!-- Tabs -->
+        <div class="flex gap-2 mb-6 overflow-x-auto scrollbar-hide pb-2">
+          <button @click="activeChart = 'views'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition', activeChart === 'views' ? 'bg-indigo-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+            👁️ Más Vistos
+          </button>
+          <button @click="activeChart = 'sales'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition', activeChart === 'sales' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+            🛍️ Más Vendidos / Pedidos
+          </button>
+          <button @click="activeChart = 'likes'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition', activeChart === 'likes' ? 'bg-rose-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+            ❤️ Más Gustados
+          </button>
+        </div>
+
+        <!-- Chart Container -->
+        <div class="w-full h-[300px] relative">
+          <Bar v-if="chartData.labels.length > 0" :data="chartData" :options="chartOptions" />
+          <div v-else class="absolute inset-0 flex items-center justify-center text-slate-500 font-medium bg-slate-900/40 rounded-xl">
+            Aún no hay datos suficientes para mostrar
+          </div>
         </div>
       </div>
 
@@ -192,13 +205,96 @@
 </template>
 
 <script setup>
+import { ref, computed } from 'vue'
 import { router, Link } from '@inertiajs/vue3'
+
+import { Bar } from 'vue-chartjs'
+import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale } from 'chart.js'
+
+ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale)
 
 const props = defineProps({
   user: Object,
   tenantId: String,
   productsCount: Number,
   activeLeadsCount: Number,
+  topViewed: { type: Array, default: () => [] },
+  topLiked: { type: Array, default: () => [] },
+  topSold: { type: Array, default: () => [] },
+})
+
+const activeChart = ref('views')
+
+// Configuración global para dark mode
+const chartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: 'rgba(15, 23, 42, 0.9)',
+      titleColor: '#fff',
+      bodyColor: '#cbd5e1',
+      borderColor: 'rgba(51, 65, 85, 0.8)',
+      borderWidth: 1,
+      padding: 12,
+      cornerRadius: 8,
+    }
+  },
+  scales: {
+    y: {
+      beginAtZero: true,
+      grid: { color: 'rgba(51, 65, 85, 0.3)' },
+      ticks: { color: '#94a3b8', precision: 0 }
+    },
+    x: {
+      grid: { display: false },
+      ticks: {
+        color: '#94a3b8',
+        callback: function(val, index) {
+          // Truncar etiquetas largas
+          const label = this.getLabelForValue(val)
+          return label.length > 15 ? label.substr(0, 15) + '...' : label
+        }
+      }
+    }
+  }
+}
+
+// Data dinámica basada en tab
+const chartData = computed(() => {
+  let list = []
+  let labelAttr = ''
+  let bgColors = []
+
+  if (activeChart.value === 'views') {
+    list = props.topViewed
+    labelAttr = 'views'
+    bgColors = 'rgba(79, 70, 229, 0.8)' // indigo-600
+  } else if (activeChart.value === 'sales') {
+    list = props.topSold
+    labelAttr = 'sales_count'
+    bgColors = 'rgba(5, 150, 105, 0.8)' // emerald-600
+  } else if (activeChart.value === 'likes') {
+    list = props.topLiked
+    labelAttr = 'likes'
+    bgColors = 'rgba(225, 29, 72, 0.8)' // rose-600
+  }
+
+  // Filtrar solo los que tienen datos > 0
+  const validData = list.filter(item => item[labelAttr] > 0)
+
+  return {
+    labels: validData.map(p => p.name),
+    datasets: [
+      {
+        label: activeChart.value === 'views' ? 'Vistas' : (activeChart.value === 'sales' ? 'Pedidos' : 'Me gusta'),
+        backgroundColor: bgColors,
+        borderRadius: 6,
+        data: validData.map(p => p[labelAttr])
+      }
+    ]
+  }
 })
 
 const logout = () => {

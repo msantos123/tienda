@@ -51,11 +51,19 @@ Route::middleware([
                 \Illuminate\Support\Facades\Log::warning('No se pudo contar WhatsappLeads en Dashboard: ' . $e->getMessage());
             }
 
+            // Top 10 productos
+            $topViewed = \App\Models\Product::orderByDesc('views')->take(10)->get(['id', 'name', 'views']);
+            $topLiked = \App\Models\Product::orderByDesc('likes')->take(10)->get(['id', 'name', 'likes']);
+            $topSold = \App\Models\Product::orderByDesc('sales_count')->take(10)->get(['id', 'name', 'sales_count']);
+
             return inertia('Tenant/Dashboard', [
                 'user' => auth()->user(),
                 'tenantId' => tenant('id'),
                 'productsCount' => \App\Models\Product::count(),
                 'activeLeadsCount' => $activeLeadsCount,
+                'topViewed' => $topViewed,
+                'topLiked' => $topLiked,
+                'topSold' => $topSold,
             ]);
         })->name('tenant.dashboard');
 
