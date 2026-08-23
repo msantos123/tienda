@@ -116,6 +116,19 @@
             <span class="text-2xl font-black text-white">Bs. {{ totalAmountWithPrice.toFixed(2) }}</span>
           </div>
 
+          <!-- Campo opcional de número -->
+          <div class="px-1 mt-1">
+            <label class="block text-[11px] font-semibold text-slate-400 mb-1">
+              Tu número de WhatsApp (Opcional, para mejor seguimiento)
+            </label>
+            <input 
+              type="text" 
+              v-model="customerPhone" 
+              placeholder="+591 71234567" 
+              class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-3 py-2 text-sm text-white focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 placeholder:text-slate-600 transition"
+            />
+          </div>
+
           <!-- Botón enviar por WhatsApp -->
           <button
             @click="submitCart"
@@ -147,6 +160,7 @@ defineProps({ adminPhone: String })
 const { cartItems, totalItemsCount, removeFromCart, updateQuantity, clearCart, isCartOpen } = useCart()
 
 const isSubmitting = ref(false)
+const customerPhone = ref('')
 
 const totalAmountWithPrice = computed(() =>
   cartItems.value
@@ -163,16 +177,16 @@ const submitCart = async () => {
   isSubmitting.value = true
 
   const payload = {
+    customer_phone: customerPhone.value,
     items: cartItems.value.map(item => ({
       product_id:    item.product.id,
       quantity:      item.quantity,
-      // FIX: ahora se envían las selecciones del comprador correctamente
       buyer_choices: item.buyer_choices || {},
     }))
   }
 
   try {
-    const response = await axios.post(route('tenant.whatsapp-leads.store-cart-public'), payload)
+    const response = await axios.post(route('tenant.orders.store-cart-public'), payload)
     if (response.data?.whatsapp_url) {
       window.location.href = response.data.whatsapp_url
       setTimeout(() => {

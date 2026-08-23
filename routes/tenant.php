@@ -36,19 +36,18 @@ Route::middleware([
     Route::get('/catalogo', [\App\Http\Controllers\Tenant\CatalogController::class, 'index'])->name('tenant.catalog.index');
     Route::get('/catalogo/{slug}', [\App\Http\Controllers\Tenant\CatalogController::class, 'show'])->name('tenant.catalog.show');
     Route::post('/catalogo/producto/{id}/toggle-like', [\App\Http\Controllers\Tenant\CatalogController::class, 'toggleLike'])->name('tenant.catalog.toggle-like');
-    Route::post('/whatsapp-leads/store', [\App\Http\Controllers\Tenant\WhatsappLeadController::class, 'storePublic'])->name('tenant.whatsapp-leads.store-public');
-    Route::post('/whatsapp-leads/store-cart', [\App\Http\Controllers\Tenant\WhatsappLeadController::class, 'storeCartPublic'])->name('tenant.whatsapp-leads.store-cart-public');
+    Route::post('/orders/store-cart', [\App\Http\Controllers\Tenant\OrderController::class, 'storeCartPublic'])->name('tenant.orders.store-cart-public');
 
 
     // Dashboard del tenant (protegido por auth)
     Route::middleware('auth')->group(function () {
         Route::get('/dashboard', function () {
-            // Intentar contar leads, si la tabla no existe (ej. falta migración) devolver 0
+            // Intentar contar orders, si la tabla no existe (ej. falta migración) devolver 0
             $activeLeadsCount = 0;
             try {
-                $activeLeadsCount = \App\Models\WhatsappLead::whereIn('current_status', ['nuevo', 'en_conversacion'])->count();
+                $activeLeadsCount = \App\Models\Order::where('current_status', 'pendiente')->count();
             } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('No se pudo contar WhatsappLeads en Dashboard: ' . $e->getMessage());
+                \Illuminate\Support\Facades\Log::warning('No se pudo contar Orders en Dashboard: ' . $e->getMessage());
             }
 
             // Top 10 productos
@@ -67,11 +66,11 @@ Route::middleware([
             ]);
         })->name('tenant.dashboard');
 
-        // Mini-CRM de WhatsApp Leads
-        Route::get('/whatsapp-leads', [\App\Http\Controllers\Tenant\WhatsappLeadController::class, 'index'])->name('tenant.whatsapp-leads.index');
-        Route::put('/whatsapp-leads/{lead}', [\App\Http\Controllers\Tenant\WhatsappLeadController::class, 'update'])->name('tenant.whatsapp-leads.update');
-        Route::post('/whatsapp-leads/{lead}/status', [\App\Http\Controllers\Tenant\WhatsappLeadController::class, 'updateStatus'])->name('tenant.whatsapp-leads.update-status');
-        Route::delete('/whatsapp-leads/{lead}', [\App\Http\Controllers\Tenant\WhatsappLeadController::class, 'destroy'])->name('tenant.whatsapp-leads.destroy');
+        // Pedidos y Ventas
+        Route::get('/orders', [\App\Http\Controllers\Tenant\OrderController::class, 'index'])->name('tenant.orders.index');
+        Route::post('/orders/quick-sale', [\App\Http\Controllers\Tenant\OrderController::class, 'storeQuickSale'])->name('tenant.orders.store-quick-sale');
+        Route::post('/orders/{order}/status', [\App\Http\Controllers\Tenant\OrderController::class, 'updateStatus'])->name('tenant.orders.update-status');
+        Route::delete('/orders/{order}', [\App\Http\Controllers\Tenant\OrderController::class, 'destroy'])->name('tenant.orders.destroy');
 
         // Productos
         Route::get('/products', [\App\Http\Controllers\Tenant\ProductController::class, 'index'])->name('tenant.products.index');

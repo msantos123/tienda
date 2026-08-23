@@ -450,10 +450,17 @@ const buyOnWhatsApp = async () => {
   })
 
   try {
-    const response = await axios.post(route('tenant.whatsapp-leads.store-public'), {
-      product_id:    props.product.id,
-      quantity:      quantity.value,
-      buyer_choices: buyerChoicesFormatted,
+    const phoneInput = window.prompt("Opcional: Ingresa tu número de WhatsApp para mejor seguimiento de tu pedido:", "")
+
+    const response = await axios.post(route('tenant.orders.store-cart-public'), {
+      customer_phone: phoneInput || null,
+      items: [
+        {
+          product_id:    props.product.id,
+          quantity:      quantity.value,
+          buyer_choices: buyerChoicesFormatted,
+        }
+      ]
     })
     if (response.data?.whatsapp_url) {
       window.location.href = response.data.whatsapp_url
