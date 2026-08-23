@@ -296,7 +296,6 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { Link, router } from '@inertiajs/vue3'
-import debounce from 'lodash/debounce'
 
 const props = defineProps({
   orders: Object,
@@ -307,6 +306,15 @@ const props = defineProps({
 
 const searchQuery = ref(props.filters.search || '')
 const selectedStatus = ref(props.filters.status || null)
+
+// Implementación manual de debounce para no depender de lodash
+const debounce = (fn, delay) => {
+  let timeoutId
+  return (...args) => {
+    clearTimeout(timeoutId)
+    timeoutId = setTimeout(() => fn.apply(this, args), delay)
+  }
+}
 
 // Configuración visual de estados
 const statesConfig = [
