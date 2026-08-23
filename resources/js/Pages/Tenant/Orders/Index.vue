@@ -97,7 +97,13 @@
                 <h3 class="text-base font-bold text-white leading-tight mb-1">
                   {{ order.customer_name || order.phone_number || 'Cliente Anónimo' }}
                 </h3>
-                <p v-if="order.phone_number && order.customer_name" class="text-sm text-slate-400 font-mono">{{ order.phone_number }}</p>
+                <div v-if="order.phone_number" class="flex items-center gap-2 mt-1">
+                  <p v-if="order.customer_name" class="text-sm text-slate-400 font-mono">{{ order.phone_number }}</p>
+                  <a :href="`https://wa.me/${order.phone_number.replace(/\D/g, '')}`" target="_blank" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 rounded border border-emerald-500/20 text-xs font-bold transition">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.5-5.739-1.446L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.42 9.864-9.859.002-2.637-1.019-5.114-2.88-6.974-1.86-1.861-4.333-2.885-6.974-2.887-5.441 0-9.87 4.426-9.875 9.866-.002 1.776.471 3.51 1.37 5.054l-.896 3.277 3.37-.882z"/></svg>
+                    Contactar
+                  </a>
+                </div>
 
                 <p v-if="order.notes" class="text-xs text-slate-500 mt-2 bg-slate-950 p-2 rounded-lg italic">"{{ order.notes }}"</p>
 
@@ -235,12 +241,20 @@
                   <button
                     v-for="p in filteredProducts" :key="p.id"
                     @click="addQuickSaleItem(p)"
-                    class="w-full text-left px-4 py-2 hover:bg-indigo-600/20 hover:text-indigo-300 text-slate-300 text-sm transition border-b border-slate-700/50 last:border-0"
+                    class="w-full text-left px-4 py-3 hover:bg-indigo-600/20 hover:text-indigo-300 text-slate-300 text-sm transition border-b border-slate-700/50 last:border-0 flex items-center gap-3"
                   >
-                    <div class="font-bold">{{ p.name }}</div>
-                    <div class="text-xs text-slate-500 flex justify-between">
-                      <span>{{ p.sku }}</span>
-                      <span class="text-emerald-400">Bs. {{ p.sale_price || p.price }}</span>
+                    <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-700 shrink-0 overflow-hidden">
+                      <img v-if="p.images && p.images.length > 0" :src="p.images[0]" class="w-full h-full object-cover" />
+                      <div v-else class="w-full h-full flex items-center justify-center text-slate-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                      </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="font-bold truncate">{{ p.name }}</div>
+                      <div class="text-xs text-slate-500 flex justify-between mt-0.5">
+                        <span class="truncate pr-2">{{ p.sku }}</span>
+                        <span class="text-emerald-400 whitespace-nowrap">Bs. {{ p.sale_price || p.price }}</span>
+                      </div>
                     </div>
                   </button>
                 </div>
@@ -253,9 +267,16 @@
                 </div>
                 
                 <div v-for="(item, idx) in quickSaleForm.items" :key="idx" class="flex items-center gap-3 bg-slate-950 border border-slate-800 p-2 rounded-xl">
-                  <div class="flex-1 min-w-0">
+                  <div class="w-12 h-12 rounded-lg bg-slate-900 border border-slate-800 shrink-0 overflow-hidden">
+                    <img v-if="item.product.images && item.product.images.length > 0" :src="item.product.images[0]" class="w-full h-full object-cover" />
+                    <div v-else class="w-full h-full flex items-center justify-center text-slate-700">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </div>
+                  </div>
+
+                  <div class="flex-1 min-w-0 py-1">
                     <p class="text-sm font-bold text-white truncate">{{ item.product.name }}</p>
-                    <p class="text-xs font-mono text-emerald-400">Bs. {{ item.product.sale_price || item.product.price }} c/u</p>
+                    <p class="text-xs font-mono text-emerald-400 mt-0.5">Bs. {{ item.product.sale_price || item.product.price }} c/u</p>
                   </div>
                   
                   <div class="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg p-0.5 shrink-0">

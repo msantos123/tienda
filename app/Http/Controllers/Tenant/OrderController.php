@@ -51,7 +51,7 @@ class OrderController extends Controller
         } catch (\Throwable $e) {}
 
         // Productos para la Venta Rápida
-        $products = Product::where('status', true)->get(['id', 'name', 'price', 'sale_price', 'sku']);
+        $products = Product::where('status', true)->get(['id', 'name', 'price', 'sale_price', 'sku', 'images']);
 
         return Inertia::render('Tenant/Orders/Index', [
             'orders' => $orders,
