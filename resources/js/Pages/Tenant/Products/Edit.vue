@@ -92,6 +92,18 @@
             ></textarea>
           </div>
 
+          <div class="mt-4">
+            <label class="block text-slate-300 text-sm font-semibold mb-2">URL del Video (Opcional, TikTok o YouTube)</label>
+            <input 
+              v-model="form.video_url" 
+              type="url" 
+              placeholder="Ej. https://www.tiktok.com/@user/video/... o https://youtu.be/..."
+              class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white text-base focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
+              :class="{'border-rose-500': form.errors.video_url}"
+            >
+            <p v-if="form.errors.video_url" class="text-rose-400 text-xs mt-2">{{ form.errors.video_url }}</p>
+          </div>
+
           <!-- Imagen del Producto -->
           <div class="mt-4 border-t border-slate-800 pt-5">
             <label class="block text-slate-300 text-sm font-semibold mb-2">Imagen Principal (Max: 2MB)</label>
@@ -310,6 +322,7 @@ const form = useForm({
   stock: props.product.stock,
   show_stock: props.product.show_stock ?? true,
   status: props.product.status,
+  video_url: props.product.video_url || '',
   image: null,
   attributes: {},
   _method: 'put' // Requerido por Laravel para enviar archivos en una actualización

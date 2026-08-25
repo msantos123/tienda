@@ -130,6 +130,11 @@
             <label class="block text-slate-300 text-sm font-semibold mb-2">Descripción</label>
             <textarea v-model="form.description" rows="3" placeholder="Detalles del producto..." class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"></textarea>
           </div>
+          <div>
+            <label class="block text-slate-300 text-sm font-semibold mb-2">URL del Video (Opcional, TikTok o YouTube)</label>
+            <input v-model="form.video_url" type="url" placeholder="Ej. https://www.tiktok.com/@user/video/... o https://youtu.be/..." class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition" :class="{'border-rose-500': form.errors.video_url}">
+            <p v-if="form.errors.video_url" class="text-rose-400 text-xs mt-2">{{ form.errors.video_url }}</p>
+          </div>
         </div>
 
         <!-- Atributos dinámicos (modo single) -->
@@ -228,6 +233,13 @@
           <div>
             <label class="block text-slate-300 text-sm font-semibold mb-2">Descripción</label>
             <textarea v-model="bulkForm.description" rows="3" placeholder="Detalles del producto..." class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"></textarea>
+          </div>
+
+          <!-- Video URL (Compartido) -->
+          <div>
+            <label class="block text-slate-300 text-sm font-semibold mb-2">URL del Video (Opcional, TikTok o YouTube)</label>
+            <input v-model="bulkForm.video_url" type="url" placeholder="Ej. https://www.tiktok.com/@user/video/... o https://youtu.be/..." class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition" :class="{'border-rose-500': bulkForm.errors.video_url}">
+            <p v-if="bulkForm.errors.video_url" class="text-rose-400 text-xs mt-2">{{ bulkForm.errors.video_url }}</p>
           </div>
 
           <!-- Precio / Oferta -->
@@ -466,6 +478,7 @@ const form = useForm({
   price: '', sale_price: '', show_price: true,
   stock: 0, show_stock: true, status: true,
   image: null,
+  video_url: '',
   attributes: {}
 })
 

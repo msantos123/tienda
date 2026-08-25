@@ -13,7 +13,7 @@ class Product extends Model
 
     protected $fillable = [
         'category_id', 'sku', 'name', 'slug', 'description', 
-        'price', 'sale_price', 'show_price', 'stock', 'show_stock', 'status', 'images', 'views', 'likes', 'sales_count'
+        'price', 'sale_price', 'show_price', 'stock', 'show_stock', 'status', 'images', 'video_url', 'views', 'likes', 'sales_count'
     ];
 
     protected $casts = [

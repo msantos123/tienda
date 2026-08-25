@@ -69,6 +69,7 @@ class ProductController extends Controller
                 'stock'       => $validated['stock'],
                 'show_stock'  => $validated['show_stock'],
                 'status'      => $validated['status'],
+                'video_url'   => $validated['video_url'] ?? null,
                 'images'      => !empty($images) ? $images : null,
             ]);
 
@@ -242,6 +243,7 @@ class ProductController extends Controller
                 'stock'       => $validated['stock'],
                 'show_stock'  => $validated['show_stock'],
                 'status'      => $validated['status'],
+                'video_url'   => $validated['video_url'] ?? null,
                 'images'      => !empty($images) ? $images : null,
             ]);
 

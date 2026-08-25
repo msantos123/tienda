@@ -163,6 +163,40 @@
           </div>
         </div>
 
+        <!-- Video Embed (Si existe video_url) -->
+        <div v-if="product.video_url" class="bg-slate-900/50 border border-slate-800/60 rounded-2xl p-4 overflow-hidden">
+          <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Video del Producto</h2>
+          
+          <!-- YouTube Embed -->
+          <div v-if="videoType === 'youtube'" class="relative w-full aspect-video rounded-xl overflow-hidden shadow-lg border border-slate-800">
+            <iframe 
+              :src="`https://www.youtube.com/embed/${youtubeId}`" 
+              title="YouTube video player" 
+              frameborder="0" 
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+              allowfullscreen
+              class="absolute top-0 left-0 w-full h-full"
+            ></iframe>
+          </div>
+
+          <!-- TikTok Embed -->
+          <div v-else-if="videoType === 'tiktok'" class="w-full rounded-xl overflow-hidden bg-black flex justify-center">
+            <blockquote class="tiktok-embed" :cite="product.video_url" data-video-id="tiktok-video" style="max-width: 605px; min-width: 325px;">
+              <section>
+                <a target="_blank" title="Ver en TikTok" :href="product.video_url" class="text-indigo-400 text-sm hover:underline p-4 block text-center">Ver Video en TikTok</a>
+              </section>
+            </blockquote>
+          </div>
+
+          <!-- Video genérico o no reconocido -->
+          <div v-else class="text-center p-4">
+            <a :href="product.video_url" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition text-sm font-semibold">
+              <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Ver Video Externo
+            </a>
+          </div>
+        </div>
+
         <!-- Descripción -->
         <div v-if="product.description" class="bg-slate-900/50 border border-slate-800/60 rounded-2xl p-4">
           <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Descripción</h2>
@@ -362,14 +396,37 @@ const toggleLike = async () => {
   }
 }
 
-onMounted(() => {
-  loadLikeState()
-})
-
 // ── Selecciones del comprador ─────────────────────────────────────────────────
 const buyerSelections = ref({})
 const buyerErrors     = ref({})
 const isSubmitting    = ref(false)
+
+// ── Lógica de Videos Embebidos ─────────────────────────────────────────────────
+const videoType = computed(() => {
+  if (!props.product.video_url) return null;
+  const url = props.product.video_url.toLowerCase();
+  if (url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
+  if (url.includes('tiktok.com')) return 'tiktok';
+  return 'unknown';
+});
+
+const youtubeId = computed(() => {
+  if (videoType.value !== 'youtube') return null;
+  const match = props.product.video_url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
+  return match ? match[1] : null;
+});
+
+// Cargar script de TikTok si hay un video de TikTok
+onMounted(() => {
+  loadLikeState()
+  
+  if (videoType.value === 'tiktok') {
+    const script = document.createElement('script');
+    script.src = 'https://www.tiktok.com/embed.js';
+    script.async = true;
+    document.body.appendChild(script);
+  }
+})
 
 const selectBuyerOption = (attrId, option) => {
   buyerSelections.value[attrId] = option

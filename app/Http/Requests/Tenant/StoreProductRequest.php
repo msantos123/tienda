@@ -48,6 +48,7 @@ class StoreProductRequest extends FormRequest
             'status'      => ['required', 'boolean'],
             'attributes'  => ['nullable', 'array'],
             'image'       => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Max 2MB
+            'video_url'   => ['nullable', 'string', 'url', 'max:500'],
         ];
 
         // Dynamic validation: if category is selected, enforce required attributes
