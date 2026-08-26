@@ -181,7 +181,7 @@
 
           <!-- TikTok Embed -->
           <div v-else-if="videoType === 'tiktok'" class="w-full rounded-xl overflow-hidden bg-black flex justify-center">
-            <blockquote class="tiktok-embed" :cite="product.video_url" data-video-id="tiktok-video" style="max-width: 605px; min-width: 325px;">
+            <blockquote class="tiktok-embed" :cite="product.video_url" :data-video-id="tiktokId" style="max-width: 605px; min-width: 325px;">
               <section>
                 <a target="_blank" title="Ver en TikTok" :href="product.video_url" class="text-indigo-400 text-sm hover:underline p-4 block text-center">Ver Video en TikTok</a>
               </section>
@@ -413,6 +413,12 @@ const videoType = computed(() => {
 const youtubeId = computed(() => {
   if (videoType.value !== 'youtube') return null;
   const match = props.product.video_url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
+  return match ? match[1] : null;
+});
+
+const tiktokId = computed(() => {
+  if (videoType.value !== 'tiktok') return null;
+  const match = props.product.video_url.match(/(?:tiktok\.com\/.*\/video\/|tiktok\.com\/v\/|vt\.tiktok\.com\/.*\/video\/|vt\.tiktok\.com\/)([0-9]+)/i);
   return match ? match[1] : null;
 });
 
