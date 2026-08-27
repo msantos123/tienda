@@ -39,20 +39,26 @@
       >
         <template v-if="mediaItems && mediaItems.length > 0">
 
-          <!-- Media con transición fade al cambiar -->
-          <Transition name="img-fade" mode="out-in">
-            <div :key="activeMedia" class="w-full h-full flex items-center justify-center">
+          <!-- Media elements (Renderizados todos para que scripts externos funcionen) -->
+          <div class="w-full h-full relative">
+            <div 
+              v-for="(item, i) in mediaItems" 
+              :key="i"
+              class="absolute inset-0 w-full h-full flex items-center justify-center transition-opacity duration-300"
+              :class="activeMedia === i ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'"
+            >
+              <!-- Image -->
               <img
-                v-if="mediaItems[activeMedia].type === 'image'"
-                :src="mediaItems[activeMedia].url"
+                v-if="item.type === 'image'"
+                :src="item.url"
                 :alt="product.name"
                 class="w-full h-full object-contain"
               />
               
               <!-- YouTube Embed -->
-              <div v-else-if="mediaItems[activeMedia].type === 'video' && mediaItems[activeMedia].videoType === 'youtube'" class="w-full h-full">
+              <div v-else-if="item.type === 'video' && item.videoType === 'youtube'" class="w-full h-full">
                 <iframe 
-                  :src="`https://www.youtube.com/embed/${mediaItems[activeMedia].youtubeId}`" 
+                  :src="`https://www.youtube.com/embed/${item.youtubeId}`" 
                   title="YouTube video player" 
                   frameborder="0" 
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
@@ -61,26 +67,24 @@
                 ></iframe>
               </div>
 
-              <!-- TikTok Embed (Iframe direct para no depender del script y evitar redirecciones) -->
-              <div v-else-if="mediaItems[activeMedia].type === 'video' && mediaItems[activeMedia].videoType === 'tiktok'" class="w-full h-full bg-black">
-                <iframe 
-                  :src="`https://www.tiktok.com/embed/v2/${mediaItems[activeMedia].tiktokId}`"
-                  class="w-full h-full"
-                  frameborder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowfullscreen
-                ></iframe>
+              <!-- TikTok Embed (Script Oficial) -->
+              <div v-else-if="item.type === 'video' && item.videoType === 'tiktok'" class="w-full h-full bg-black overflow-y-auto overflow-x-hidden flex items-center justify-center">
+                <blockquote class="tiktok-embed" :cite="item.url" :data-video-id="item.tiktokId" style="max-width: 605px; min-width: 325px; height: 100%;">
+                  <section>
+                    <a target="_blank" title="Ver en TikTok" :href="item.url" class="text-indigo-400 text-sm hover:underline p-4 block text-center">Ver Video en TikTok</a>
+                  </section>
+                </blockquote>
               </div>
 
               <!-- Video genérico -->
-              <div v-else-if="mediaItems[activeMedia].type === 'video'" class="w-full h-full flex items-center justify-center bg-slate-800">
-                <a :href="mediaItems[activeMedia].url" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition text-sm font-semibold">
+              <div v-else-if="item.type === 'video'" class="w-full h-full flex items-center justify-center bg-slate-800">
+                <a :href="item.url" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition text-sm font-semibold">
                   <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                   Ver Video Externo
                 </a>
               </div>
             </div>
-          </Transition>
+          </div>
 
           <!-- Flechas de navegación lateral (desktop + cuando hay varios medios) -->
           <template v-if="mediaItems.length > 1">
@@ -451,6 +455,13 @@ const mediaItems = computed(() => {
 
 onMounted(() => {
   loadLikeState()
+  
+  if (videoType.value === 'tiktok') {
+    const script = document.createElement('script');
+    script.src = 'https://www.tiktok.com/embed.js';
+    script.async = true;
+    document.body.appendChild(script);
+  }
 })
 
 const selectBuyerOption = (attrId, option) => {
