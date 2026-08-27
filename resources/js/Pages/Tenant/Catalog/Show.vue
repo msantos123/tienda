@@ -31,36 +31,69 @@
 
     <main class="max-w-3xl mx-auto">
 
-      <!-- ── GALERÍA DE IMÁGENES con swipe táctil y flechas ── -->
+      <!-- ── GALERÍA DE IMÁGENES Y VIDEO con swipe táctil y flechas ── -->
       <div
         class="relative bg-slate-900 aspect-square sm:aspect-video overflow-hidden select-none"
         @touchstart.passive="handleTouchStart"
         @touchend.passive="handleTouchEnd"
       >
-        <template v-if="product.images && product.images.length > 0">
+        <template v-if="mediaItems && mediaItems.length > 0">
 
-          <!-- Imagen con transición fade al cambiar -->
+          <!-- Media con transición fade al cambiar -->
           <Transition name="img-fade" mode="out-in">
-            <img
-              :key="activeImage"
-              :src="product.image_urls?.[activeImage] || `/storage/${product.images[activeImage]}`"
-              :alt="product.name"
-              class="w-full h-full object-contain"
-            />
+            <div :key="activeMedia" class="w-full h-full flex items-center justify-center">
+              <img
+                v-if="mediaItems[activeMedia].type === 'image'"
+                :src="mediaItems[activeMedia].url"
+                :alt="product.name"
+                class="w-full h-full object-contain"
+              />
+              
+              <!-- YouTube Embed -->
+              <div v-else-if="mediaItems[activeMedia].type === 'video' && mediaItems[activeMedia].videoType === 'youtube'" class="w-full h-full">
+                <iframe 
+                  :src="`https://www.youtube.com/embed/${mediaItems[activeMedia].youtubeId}`" 
+                  title="YouTube video player" 
+                  frameborder="0" 
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                  allowfullscreen
+                  class="w-full h-full"
+                ></iframe>
+              </div>
+
+              <!-- TikTok Embed (Iframe direct para no depender del script y evitar redirecciones) -->
+              <div v-else-if="mediaItems[activeMedia].type === 'video' && mediaItems[activeMedia].videoType === 'tiktok'" class="w-full h-full bg-black">
+                <iframe 
+                  :src="`https://www.tiktok.com/embed/v2/${mediaItems[activeMedia].tiktokId}`"
+                  class="w-full h-full"
+                  frameborder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowfullscreen
+                ></iframe>
+              </div>
+
+              <!-- Video genérico -->
+              <div v-else-if="mediaItems[activeMedia].type === 'video'" class="w-full h-full flex items-center justify-center bg-slate-800">
+                <a :href="mediaItems[activeMedia].url" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition text-sm font-semibold">
+                  <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  Ver Video Externo
+                </a>
+              </div>
+            </div>
           </Transition>
 
-          <!-- Flechas de navegación lateral (desktop + cuando hay varias imágenes) -->
-          <template v-if="product.images.length > 1">
+          <!-- Flechas de navegación lateral (desktop + cuando hay varios medios) -->
+          <template v-if="mediaItems.length > 1">
             <button
-              @click="prevImage"
-              v-show="activeImage > 0"
+              @click="prevMedia"
+              v-show="activeMedia > 0"
               class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center bg-slate-900/70 hover:bg-slate-800 backdrop-blur-sm rounded-full text-white shadow-lg transition border border-slate-700/50 z-10"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
             </button>
             <button
-              @click="nextImage"
-              v-show="activeImage < product.images.length - 1"
+              @click="nextMedia"
+              v-show="activeMedia < mediaItems.length - 1"
               class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center bg-slate-900/70 hover:bg-slate-800 backdrop-blur-sm rounded-full text-white shadow-lg transition border border-slate-700/50 z-10"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
@@ -69,32 +102,32 @@
             <!-- Dots indicadores (pill activo, círculo inactivo) -->
             <div class="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5 z-10">
               <button
-                v-for="(_, i) in product.images"
+                v-for="(_, i) in mediaItems"
                 :key="i"
-                @click="activeImage = i"
+                @click="activeMedia = i"
                 :class="[
                   'rounded-full transition-all duration-300',
-                  i === activeImage
+                  i === activeMedia
                     ? 'w-5 h-2 bg-white'
                     : 'w-2 h-2 bg-white/40 hover:bg-white/60'
                 ]"
               />
             </div>
 
-            <!-- Contador de imagen -->
+            <!-- Contador de medio -->
             <div class="absolute top-3 right-3 px-2 py-0.5 bg-slate-900/70 backdrop-blur-sm rounded-full text-slate-300 text-xs font-semibold z-10">
-              {{ activeImage + 1 }}/{{ product.images.length }}
+              {{ activeMedia + 1 }}/{{ mediaItems.length }}
             </div>
           </template>
         </template>
 
-        <!-- Sin imagen -->
+        <!-- Sin medio -->
         <div v-else class="w-full h-full flex items-center justify-center">
           <svg class="w-20 h-20 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
         </div>
 
         <!-- Badge oferta -->
-        <div v-if="product.sale_price && product.show_price" class="absolute top-4 left-4 px-3 py-1 bg-rose-500 text-white text-xs font-bold rounded-full shadow-lg z-10">OFERTA</div>
+        <div v-if="product.sale_price && product.show_price" class="absolute top-4 left-4 px-3 py-1 bg-rose-500 text-white text-xs font-bold rounded-full shadow-lg z-10 pointer-events-none">OFERTA</div>
       </div>
 
       <!-- ── CONTENIDO DETALLE ── -->
@@ -163,39 +196,7 @@
           </div>
         </div>
 
-        <!-- Video Embed (Si existe video_url) -->
-        <div v-if="product.video_url" class="bg-slate-900/50 border border-slate-800/60 rounded-2xl p-4 overflow-hidden">
-          <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Video del Producto</h2>
-          
-          <!-- YouTube Embed -->
-          <div v-if="videoType === 'youtube'" class="relative w-full aspect-video rounded-xl overflow-hidden shadow-lg border border-slate-800">
-            <iframe 
-              :src="`https://www.youtube.com/embed/${youtubeId}`" 
-              title="YouTube video player" 
-              frameborder="0" 
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-              allowfullscreen
-              class="absolute top-0 left-0 w-full h-full"
-            ></iframe>
-          </div>
 
-          <!-- TikTok Embed -->
-          <div v-else-if="videoType === 'tiktok'" class="w-full rounded-xl overflow-hidden bg-black flex justify-center">
-            <blockquote class="tiktok-embed" :cite="product.video_url" :data-video-id="tiktokId" style="max-width: 605px; min-width: 325px;">
-              <section>
-                <a target="_blank" title="Ver en TikTok" :href="product.video_url" class="text-indigo-400 text-sm hover:underline p-4 block text-center">Ver Video en TikTok</a>
-              </section>
-            </blockquote>
-          </div>
-
-          <!-- Video genérico o no reconocido -->
-          <div v-else class="text-center p-4">
-            <a :href="product.video_url" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition text-sm font-semibold">
-              <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              Ver Video Externo
-            </a>
-          </div>
-        </div>
 
         <!-- Descripción -->
         <div v-if="product.description" class="bg-slate-900/50 border border-slate-800/60 rounded-2xl p-4">
@@ -401,7 +402,7 @@ const buyerSelections = ref({})
 const buyerErrors     = ref({})
 const isSubmitting    = ref(false)
 
-// ── Lógica de Videos Embebidos ─────────────────────────────────────────────────
+// ── Lógica de Videos Embebidos y Medios ─────────────────────────────────────────
 const videoType = computed(() => {
   if (!props.product.video_url) return null;
   const url = props.product.video_url.toLowerCase();
@@ -422,16 +423,34 @@ const tiktokId = computed(() => {
   return match ? match[1] : null;
 });
 
-// Cargar script de TikTok si hay un video de TikTok
+const mediaItems = computed(() => {
+  const items = [];
+  
+  if (props.product.image_urls && props.product.image_urls.length > 0) {
+    props.product.image_urls.forEach((url) => {
+      items.push({ type: 'image', url: url });
+    });
+  } else if (props.product.images && props.product.images.length > 0) {
+    props.product.images.forEach((img) => {
+      items.push({ type: 'image', url: `/storage/${img}` });
+    });
+  }
+  
+  if (props.product.video_url) {
+    items.push({
+      type: 'video',
+      videoType: videoType.value,
+      url: props.product.video_url,
+      youtubeId: youtubeId.value,
+      tiktokId: tiktokId.value
+    });
+  }
+  
+  return items;
+});
+
 onMounted(() => {
   loadLikeState()
-  
-  if (videoType.value === 'tiktok') {
-    const script = document.createElement('script');
-    script.src = 'https://www.tiktok.com/embed.js';
-    script.async = true;
-    document.body.appendChild(script);
-  }
 })
 
 const selectBuyerOption = (attrId, option) => {
@@ -451,17 +470,17 @@ const validateBuyerSelections = () => {
 }
 
 // ── Estado de galería ─────────────────────────────────────────────────────────
-const activeImage        = ref(0)
+const activeMedia        = ref(0)
 const quantity           = ref(1)
 const showAddedNotification = ref(false)
 
-const nextImage = () => {
-  if (props.product.images && activeImage.value < props.product.images.length - 1) {
-    activeImage.value++
+const nextMedia = () => {
+  if (activeMedia.value < mediaItems.value.length - 1) {
+    activeMedia.value++
   }
 }
-const prevImage = () => {
-  if (activeImage.value > 0) activeImage.value--
+const prevMedia = () => {
+  if (activeMedia.value > 0) activeMedia.value--
 }
 
 // ── Swipe táctil ──────────────────────────────────────────────────────────────
@@ -474,13 +493,13 @@ const handleTouchStart = (e) => {
 }
 
 const handleTouchEnd = (e) => {
-  if (!props.product.images || props.product.images.length <= 1) return
+  if (mediaItems.value.length <= 1) return
   const deltaX = touchStartX.value - e.changedTouches[0].clientX
   const deltaY = Math.abs(touchStartY.value - e.changedTouches[0].clientY)
   // Ignorar si el movimiento es más vertical que horizontal o muy corto
   if (Math.abs(deltaX) < 40 || deltaY > Math.abs(deltaX)) return
-  if (deltaX > 0) nextImage()
-  else prevImage()
+  if (deltaX > 0) nextMedia()
+  else prevMedia()
 }
 
 // ── Carrito ────────────────────────────────────────────────────────────────────
