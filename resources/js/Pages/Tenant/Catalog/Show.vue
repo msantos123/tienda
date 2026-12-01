@@ -1,9 +1,12 @@
 <template>
   <Head>
-    <title>{{ product.name }} — {{ $page.props.tenant?.name || 'Catálogo' }}</title>
-    <meta name="description" :content="product.description ? product.description.substring(0, 160) : `Compra ${product.name} al mejor precio.`" />
-    <meta property="og:title" :content="product.name" />
-    <meta property="og:image" :content="product.image_urls?.[0] || (product.images?.length ? `/storage/${product.images[0]}` : '')" />
+    <title>{{ props.seo?.title || `${product.name} — ${$page.props.tenant?.name || 'Catálogo'}` }}</title>
+    <meta head-key="description" name="description" :content="props.seo?.description || (product.description ? product.description.substring(0, 160) : `Compra ${product.name} al mejor precio.`)" />
+    <meta head-key="og:type" property="og:type" content="product" />
+    <meta head-key="og:title" property="og:title" :content="props.seo?.title || product.name" />
+    <meta head-key="og:description" property="og:description" :content="props.seo?.description || (product.description ? product.description.substring(0, 160) : `Compra ${product.name} al mejor precio.`)" />
+    <meta v-if="props.seo?.url" head-key="og:url" property="og:url" :content="props.seo.url" />
+    <meta v-if="props.seo?.image" head-key="og:image" property="og:image" :content="props.seo.image" />
   </Head>
 
   <div class="min-h-screen bg-slate-950 text-slate-100 pb-28">
@@ -349,6 +352,7 @@ const props = defineProps({
   product: Object,
   adminPhone: String,
   buyerAttributes: { type: Array, default: () => [] },
+  seo: Object,
 })
 
 const { addToCart, isCartOpen, totalItemsCount } = useCart()

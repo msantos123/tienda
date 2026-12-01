@@ -8,6 +8,9 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class CatalogController extends Controller
 {
@@ -76,17 +79,54 @@ class CatalogController extends Controller
         // Obtener número de WhatsApp del primer usuario del tenant (administrador)
         $adminPhone = User::first()?->phone;
 
-        return inertia('Tenant/Catalog/Index', [
+        $companyName = tenant('company_name') ?: ucfirst((string) tenant('id'));
+        $selectedCategoryName = $request->filled('category')
+            ? $categories->firstWhere('slug', $request->category)?->name
+            : null;
+
+        $seoTitle = $selectedCategoryName
+            ? "{$selectedCategoryName} — {$companyName}"
+            : "Catálogo — {$companyName}";
+
+        $totalProducts = $products->total();
+        $seoDescription = $totalProducts > 0
+            ? "Explora {$totalProducts} productos disponibles en {$companyName}. Revisa fotos, precios y haz tu pedido directo por WhatsApp."
+            : "Explora el catálogo online de {$companyName} y haz tu pedido directo por WhatsApp.";
+
+        $fallbackProductImage = collect($products->items())
+            ->first(fn ($p) => !empty($p->images[0]))?->images[0];
+
+        if (!$fallbackProductImage) {
+            $firstWithImg = Product::where('status', true)->whereNotNull('images')->latest()->first(['images']);
+            $fallbackProductImage = $firstWithImg->images[0] ?? null;
+        }
+
+        $seoImage = $this->resolveAbsoluteMediaUrl($request, tenant('company_logo') ?: $fallbackProductImage);
+        $seoUrl = $request->filled('category')
+            ? $request->url() . '?category=' . urlencode((string) $request->category)
+            : $request->url();
+
+        $seo = [
+            'title'       => $seoTitle,
+            'description' => $seoDescription,
+            'image'       => $seoImage,
+            'url'         => $seoUrl,
+            'type'        => 'website',
+            'site_name'   => $companyName,
+        ];
+
+        return Inertia::render('Tenant/Catalog/Index', [
             'products'      => $products,
             'categories'    => $categories,
             'priceRange'    => $priceRange,
             'filters'       => $request->only(['q', 'category', 'min_price', 'max_price', 'in_stock', 'sort']),
             'adminPhone'    => $adminPhone,
             'catalogVisits' => $catalogVisits,
-        ]);
+            'seo'           => $seo,
+        ])->withViewData(['seo' => $seo]);
     }
 
-    public function show(string $slug)
+    public function show(Request $request, string $slug)
     {
         $product = Product::with([
             'category.attributes',
@@ -118,11 +158,68 @@ class CatalogController extends Controller
                 ])->values();
         }
 
-        return inertia('Tenant/Catalog/Show', [
+        $companyName = tenant('company_name') ?: ucfirst((string) tenant('id'));
+        $seoTitle = "{$product->name} — {$companyName}";
+
+        $cleanDesc = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) $product->description)));
+        $pricePrefix = '';
+        if ($product->show_price) {
+            $effectivePrice = $product->sale_price ?? $product->price;
+            if ($effectivePrice !== null) {
+                $pricePrefix = 'Bs. ' . number_format((float) $effectivePrice, 2) . ' · ';
+            }
+        }
+
+        $baseDesc = $cleanDesc !== ''
+            ? $cleanDesc
+            : "Compra {$product->name} en {$companyName}. Haz tu pedido directo por WhatsApp.";
+        $seoDescription = Str::limit($pricePrefix . $baseDesc, 160);
+
+        $primaryImagePath = !empty($product->images[0]) ? $product->images[0] : tenant('company_logo');
+        $seoImage = $this->resolveAbsoluteMediaUrl($request, $primaryImagePath);
+
+        $seo = [
+            'title'       => $seoTitle,
+            'description' => $seoDescription,
+            'image'       => $seoImage,
+            'url'         => $request->url(),
+            'type'        => 'product',
+            'site_name'   => $companyName,
+        ];
+
+        return Inertia::render('Tenant/Catalog/Show', [
             'product'         => $product,
             'adminPhone'      => $adminPhone,
             'buyerAttributes' => $buyerAttributes,
-        ]);
+            'seo'             => $seo,
+        ])->withViewData(['seo' => $seo]);
+    }
+
+    private function resolveAbsoluteMediaUrl(Request $request, ?string $path): ?string
+    {
+        if (empty($path)) {
+            return null;
+        }
+
+        $rawUrl = (str_starts_with($path, 'http://') || str_starts_with($path, 'https://'))
+            ? $path
+            : Storage::url($path);
+
+        if (empty($rawUrl)) {
+            return null;
+        }
+
+        $currentOrigin = $request->getSchemeAndHttpHost();
+
+        if (str_starts_with($rawUrl, '/')) {
+            return $currentOrigin . $rawUrl;
+        }
+
+        if ($request->getHost() !== 'localhost' && $request->getHost() !== '127.0.0.1') {
+            $rawUrl = preg_replace('#^https?://(localhost|127\.0\.0\.1)(:\d+)?#i', $currentOrigin, $rawUrl);
+        }
+
+        return $rawUrl;
     }
 
     public function toggleLike(Request $request, $id)

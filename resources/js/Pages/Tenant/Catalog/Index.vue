@@ -1,9 +1,13 @@
 <template>
   <!-- SEO: título y meta dinámicos -->
   <Head>
-    <title>Catálogo — {{ $page.props.tenant?.name || 'Tienda' }}</title>
-    <meta name="description" :content="`Explora nuestro catálogo de ${props.products.total} productos. Pide directo por WhatsApp.`" />
-    <meta property="og:title" :content="`Catálogo — ${$page.props.tenant?.name || 'Tienda'}`" />
+    <title>{{ props.seo?.title || `Catálogo — ${$page.props.tenant?.name || 'Tienda'}` }}</title>
+    <meta head-key="description" name="description" :content="props.seo?.description || `Explora nuestro catálogo de ${props.products.total} productos. Pide directo por WhatsApp.`" />
+    <meta head-key="og:type" property="og:type" content="website" />
+    <meta head-key="og:title" property="og:title" :content="props.seo?.title || `Catálogo — ${$page.props.tenant?.name || 'Tienda'}`" />
+    <meta head-key="og:description" property="og:description" :content="props.seo?.description || `Explora nuestro catálogo de ${props.products.total} productos. Pide directo por WhatsApp.`" />
+    <meta v-if="props.seo?.url" head-key="og:url" property="og:url" :content="props.seo.url" />
+    <meta v-if="props.seo?.image" head-key="og:image" property="og:image" :content="props.seo.image" />
   </Head>
 
   <div class="min-h-screen bg-slate-950 text-slate-100 pb-24">
@@ -329,6 +333,7 @@ const props = defineProps({
   filters: Object,
   adminPhone: String,
   catalogVisits: Number,
+  seo: Object,
 })
 
 const { addToCart, isCartOpen, totalItemsCount } = useCart()
