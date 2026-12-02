@@ -13,9 +13,31 @@
             $seoType = $seo['type'] ?? 'website';
             $seoSiteName = $seo['site_name'] ?? $defaultSiteName;
             $seoImage = $seo['image'] ?? null;
+
+            $tenantLogoUrl = null;
+            if (tenancy()->initialized && tenant('company_logo')) {
+                $rawLogo = tenant('company_logo');
+                $tenantLogoUrl = (str_starts_with($rawLogo, 'http://') || str_starts_with($rawLogo, 'https://'))
+                    ? $rawLogo
+                    : \Illuminate\Support\Facades\Storage::url($rawLogo);
+
+                if ($tenantLogoUrl && str_starts_with($tenantLogoUrl, '/')) {
+                    $tenantLogoUrl = request()->getSchemeAndHttpHost() . $tenantLogoUrl;
+                } elseif ($tenantLogoUrl && !in_array(request()->getHost(), ['localhost', '127.0.0.1'], true)) {
+                    $tenantLogoUrl = preg_replace('#^https?://(localhost|127\.0\.0\.1)(:\d+)?#i', request()->getSchemeAndHttpHost(), $tenantLogoUrl);
+                }
+            }
         @endphp
 
         <title inertia>{{ $seoTitle }}</title>
+        @if($tenantLogoUrl)
+        <link rel="icon" href="{{ $tenantLogoUrl }}">
+        <link rel="shortcut icon" href="{{ $tenantLogoUrl }}">
+        <link rel="apple-touch-icon" href="{{ $tenantLogoUrl }}">
+        @else
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+        <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
+        @endif
         <meta name="description" content="{{ $seoDescription }}" inertia="description">
         <link rel="canonical" href="{{ $seoUrl }}">
 
