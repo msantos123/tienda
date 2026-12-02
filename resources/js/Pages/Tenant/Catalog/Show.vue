@@ -343,7 +343,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { Head } from '@inertiajs/vue3'
+import { Head, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import CartDrawer from '../../../Components/Tenant/CartDrawer.vue'
 import { useCart } from '../../../composables/useCart'
@@ -358,11 +358,16 @@ const props = defineProps({
 const { addToCart, isCartOpen, totalItemsCount } = useCart()
 
 // ── Lógica de Me Gusta (Likes) ────────────────────────────────────────────────
+const page = usePage()
+const likesStorageKey = computed(() => {
+  const tid = page.props?.tenant?.id || window.Laravel?.tenant || 'default'
+  return `tenant_liked_products_${tid}`
+})
 const isLiked = ref(false)
 
 const loadLikeState = () => {
   try {
-    const stored = localStorage.getItem('tenant_liked_products')
+    const stored = localStorage.getItem(likesStorageKey.value)
     if (stored) {
       const likedSet = new Set(JSON.parse(stored))
       isLiked.value = likedSet.has(props.product.id)
@@ -386,16 +391,26 @@ const toggleLike = async () => {
   
   // Update localStorage
   try {
-    const stored = localStorage.getItem('tenant_liked_products')
+    const stored = localStorage.getItem(likesStorageKey.value)
     let likedSet = stored ? new Set(JSON.parse(stored)) : new Set()
     if (isLiked.value) likedSet.add(props.product.id)
     else likedSet.delete(props.product.id)
-    localStorage.setItem('tenant_liked_products', JSON.stringify([...likedSet]))
+    localStorage.setItem(likesStorageKey.value, JSON.stringify([...likedSet]))
   } catch (e) {}
   
   try {
     const res = await axios.post(route('tenant.catalog.toggle-like', { id: props.product.id }), { action })
     props.product.likes = res.data.likes
+    if (typeof res.data.liked === 'boolean') {
+      isLiked.value = res.data.liked
+      try {
+        const stored = localStorage.getItem(likesStorageKey.value)
+        let likedSet = stored ? new Set(JSON.parse(stored)) : new Set()
+        if (isLiked.value) likedSet.add(props.product.id)
+        else likedSet.delete(props.product.id)
+        localStorage.setItem(likesStorageKey.value, JSON.stringify([...likedSet]))
+      } catch (err) {}
+    }
   } catch (e) {
     console.error('Error toggling like:', e)
     // Rollback

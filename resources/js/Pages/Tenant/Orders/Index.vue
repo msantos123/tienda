@@ -23,6 +23,16 @@
     </nav>
 
     <main class="max-w-4xl mx-auto px-4 py-6">
+      <!-- Mensajes Flash -->
+      <div v-if="$page.props.flash?.error" class="mb-4 p-4 bg-rose-950/60 border border-rose-500/40 text-rose-300 rounded-2xl flex items-center gap-3 text-sm font-medium">
+        <svg class="w-5 h-5 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>{{ $page.props.flash.error }}</span>
+      </div>
+      <div v-if="$page.props.flash?.success" class="mb-4 p-4 bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 rounded-2xl flex items-center gap-3 text-sm font-medium">
+        <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>{{ $page.props.flash.success }}</span>
+      </div>
+
       <!-- Buscador -->
       <div class="mb-6">
         <div class="relative rounded-2xl shadow-xl">
@@ -135,8 +145,8 @@
                   <!-- Select para cambiar estado -->
                   <div class="w-full sm:w-40 relative">
                     <select
-                      v-model="order.current_status"
-                      @change="updateOrderStatus(order.id, order.current_status)"
+                      :value="order.current_status"
+                      @change="updateOrderStatus(order, $event)"
                       class="appearance-none w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold rounded-xl pl-3 pr-8 py-2.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
                       :class="getStateConfig(order.current_status).text"
                     >
@@ -200,6 +210,11 @@
           </div>
 
           <div class="p-5 overflow-y-auto flex-1 space-y-5">
+            <div v-if="$page.props.flash?.error" class="p-3 bg-rose-950/60 border border-rose-500/40 text-rose-300 rounded-xl flex items-center gap-2 text-xs font-medium">
+              <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>{{ $page.props.flash.error }}</span>
+            </div>
+
             <!-- Info cliente -->
             <div class="grid grid-cols-2 gap-4">
               <div>
@@ -241,10 +256,11 @@
                   <button
                     v-for="p in filteredProducts" :key="p.id"
                     @click="addQuickSaleItem(p)"
-                    class="w-full text-left px-4 py-3 hover:bg-indigo-600/20 hover:text-indigo-300 text-slate-300 text-sm transition border-b border-slate-700/50 last:border-0 flex items-center gap-3"
+                    :disabled="p.stock <= 0"
+                    class="w-full text-left px-4 py-3 hover:bg-indigo-600/20 hover:text-indigo-300 disabled:opacity-40 disabled:pointer-events-none text-slate-300 text-sm transition border-b border-slate-700/50 last:border-0 flex items-center gap-3"
                   >
                     <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-700 shrink-0 overflow-hidden">
-                      <img v-if="p.images && p.images.length > 0" :src="p.images[0]" class="w-full h-full object-cover" />
+                      <img v-if="p.images && p.images.length > 0" :src="p.image_urls?.[0] || p.images[0]" class="w-full h-full object-cover" />
                       <div v-else class="w-full h-full flex items-center justify-center text-slate-600">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                       </div>
@@ -252,7 +268,7 @@
                     <div class="flex-1 min-w-0">
                       <div class="font-bold truncate">{{ p.name }}</div>
                       <div class="text-xs text-slate-500 flex justify-between mt-0.5">
-                        <span class="truncate pr-2">{{ p.sku }}</span>
+                        <span class="truncate pr-2">{{ p.sku }} · <span :class="p.stock > 0 ? 'text-slate-400' : 'text-rose-400 font-bold'">{{ p.stock > 0 ? `Stock: ${p.stock}` : 'Agotado' }}</span></span>
                         <span class="text-emerald-400 whitespace-nowrap">Bs. {{ p.sale_price || p.price }}</span>
                       </div>
                     </div>
@@ -268,7 +284,7 @@
                 
                 <div v-for="(item, idx) in quickSaleForm.items" :key="idx" class="flex items-center gap-3 bg-slate-950 border border-slate-800 p-2 rounded-xl">
                   <div class="w-12 h-12 rounded-lg bg-slate-900 border border-slate-800 shrink-0 overflow-hidden">
-                    <img v-if="item.product.images && item.product.images.length > 0" :src="item.product.images[0]" class="w-full h-full object-cover" />
+                    <img v-if="item.product.images && item.product.images.length > 0" :src="item.product.image_urls?.[0] || item.product.images[0]" class="w-full h-full object-cover" />
                     <div v-else class="w-full h-full flex items-center justify-center text-slate-700">
                       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                     </div>
@@ -276,13 +292,13 @@
 
                   <div class="flex-1 min-w-0 py-1">
                     <p class="text-sm font-bold text-white truncate">{{ item.product.name }}</p>
-                    <p class="text-xs font-mono text-emerald-400 mt-0.5">Bs. {{ item.product.sale_price || item.product.price }} c/u</p>
+                    <p class="text-xs font-mono text-emerald-400 mt-0.5">Bs. {{ item.product.sale_price || item.product.price }} c/u · <span class="text-slate-500">Disp: {{ item.product.stock }}</span></p>
                   </div>
                   
                   <div class="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg p-0.5 shrink-0">
                     <button @click="item.quantity > 1 ? item.quantity-- : null" type="button" class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded transition text-base font-bold">−</button>
                     <span class="text-sm font-bold w-6 text-center text-white">{{ item.quantity }}</span>
-                    <button @click="item.quantity++" type="button" class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded transition text-base font-bold">+</button>
+                    <button @click="item.quantity < item.product.stock ? item.quantity++ : null" :disabled="item.quantity >= item.product.stock" type="button" class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-30 rounded transition text-base font-bold">+</button>
                   </div>
 
                   <button @click="quickSaleForm.items.splice(idx, 1)" type="button" class="w-8 h-8 flex items-center justify-center text-rose-500/70 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition shrink-0">
@@ -374,11 +390,22 @@ const fetchOrders = () => {
 }
 
 // Acciones sobre pedidos
-const updateOrderStatus = (id, newStatus) => {
-  router.post(route('tenant.orders.update-status', id), {
+const updateOrderStatus = (order, event) => {
+  const newStatus = event.target.value
+  router.post(route('tenant.orders.update-status', order.id), {
     status: newStatus
   }, {
-    preserveScroll: true
+    preserveScroll: true,
+    onSuccess: () => {
+      // Si el servidor rechazó el cambio (ej. stock insuficiente), sincronizar el select con el estado real del prop
+      const updated = props.orders.data.find(o => o.id === order.id)
+      if (updated) {
+        event.target.value = updated.current_status
+      }
+    },
+    onError: () => {
+      event.target.value = order.current_status
+    }
   })
 }
 
@@ -424,9 +451,12 @@ const quickSaleTotal = computed(() => {
 })
 
 const addQuickSaleItem = (product) => {
+  if (product.stock <= 0) return
   const exists = quickSaleForm.value.items.find(i => i.product.id === product.id)
   if (exists) {
-    exists.quantity++
+    if (exists.quantity < product.stock) {
+      exists.quantity++
+    }
   } else {
     quickSaleForm.value.items.push({
       product: product,
@@ -450,10 +480,12 @@ const submitQuickSale = () => {
     }))
   }, {
     preserveScroll: true,
-    onSuccess: () => {
-      showQuickSaleModal.value = false
-      quickSaleForm.value = { customer_name: '', phone_number: '', notes: '', items: [] }
-      productSearch.value = ''
+    onSuccess: (page) => {
+      if (!page.props?.flash?.error) {
+        showQuickSaleModal.value = false
+        quickSaleForm.value = { customer_name: '', phone_number: '', notes: '', items: [] }
+        productSearch.value = ''
+      }
     },
     onFinish: () => isSubmitting.value = false
   })

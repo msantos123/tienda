@@ -13,7 +13,7 @@ class Product extends Model
 
     protected $fillable = [
         'category_id', 'sku', 'name', 'slug', 'description', 
-        'price', 'sale_price', 'show_price', 'stock', 'show_stock', 'status', 'images', 'video_url', 'facebook_url', 'youtube_url', 'instagram_url', 'views', 'likes', 'sales_count'
+        'price', 'sale_price', 'show_price', 'stock', 'show_stock', 'status', 'images', 'video_url', 'facebook_url', 'youtube_url', 'instagram_url', 'views', 'whatsapp_clicks', 'likes', 'sales_count'
     ];
 
     protected $casts = [
@@ -24,6 +24,7 @@ class Product extends Model
         'status' => 'boolean',
         'images' => 'array',
         'views' => 'integer',
+        'whatsapp_clicks' => 'integer',
         'likes' => 'integer',
         'sales_count' => 'integer',
     ];

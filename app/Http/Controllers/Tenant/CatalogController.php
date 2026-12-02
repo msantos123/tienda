@@ -7,7 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -16,12 +16,15 @@ class CatalogController extends Controller
 {
     public function index(Request $request)
     {
-        // Registrar visita general al catálogo (1 por sesión)
-        if (!session()->has('visited_catalog')) {
+        $this->resolveVisitorHash($request);
+
+        // Registrar visita general al catálogo (1 por sesión por tenant)
+        $visitSessionKey = 'visited_catalog_' . tenant('id');
+        if (!session()->has($visitSessionKey)) {
             $tenant = tenant();
             $visits = $tenant->catalog_visits ?? 0;
             $tenant->update(['catalog_visits' => $visits + 1]);
-            session()->put('visited_catalog', true);
+            session()->put($visitSessionKey, true);
         }
         $catalogVisits = tenant('catalog_visits') ?? 0;
 
@@ -136,10 +139,13 @@ class CatalogController extends Controller
             ->where('status', true)
             ->firstOrFail();
 
-        // Registrar visualización del producto (1 por sesión)
-        if (!session()->has('viewed_product_' . $product->id)) {
+        $this->resolveVisitorHash($request);
+
+        // Registrar visualización del producto (1 por sesión por tenant)
+        $viewedSessionKey = 'viewed_product_' . tenant('id') . '_' . $product->id;
+        if (!session()->has($viewedSessionKey)) {
             $product->increment('views');
-            session()->put('viewed_product_' . $product->id, true);
+            session()->put($viewedSessionKey, true);
         }
 
         $adminPhone = User::first()?->phone;
@@ -224,15 +230,125 @@ class CatalogController extends Controller
 
     public function toggleLike(Request $request, $id)
     {
-        $product = Product::findOrFail($id);
-        $action = $request->input('action', 'like');
+        $validated = $request->validate([
+            'action' => 'nullable|in:like,unlike',
+        ]);
 
-        if ($action === 'like') {
-            $product->increment('likes');
-        } elseif ($action === 'unlike' && $product->likes > 0) {
-            $product->decrement('likes');
+        $action = $validated['action'] ?? 'like';
+        $tenantId = (string) tenant('id');
+        $visitorHash = $this->resolveVisitorHash($request);
+        $ipHash = hash('sha256', $tenantId . '|' . (string) $request->ip());
+        $sessionKey = "liked_products_{$tenantId}";
+        $sessionLikes = session($sessionKey, []);
+        $now = now()->getTimestamp();
+        $hasCacheTable = \Illuminate\Support\Facades\Schema::hasTable('cache');
+
+        // Rate limit por IP (máx. 30 solicitudes por minuto) para frenar bots
+        if ($hasCacheTable) {
+            $rateKey = "like_rate:{$ipHash}:" . intdiv($now, 60);
+            $recentHits = (int) (DB::table('cache')->where('key', $rateKey)->value('value') ?? 0);
+            if ($recentHits >= 30) {
+                return response()->json(['error' => 'Demasiadas solicitudes. Intenta en un momento.'], 429);
+            }
+            DB::table('cache')->upsert(
+                [['key' => $rateKey, 'value' => (string) ($recentHits + 1), 'expiration' => $now + 120]],
+                ['key'],
+                ['value', 'expiration']
+            );
         }
 
-        return response()->json(['likes' => $product->likes]);
+        $result = DB::transaction(function () use (
+            $id,
+            $action,
+            $visitorHash,
+            $ipHash,
+            $now,
+            $hasCacheTable,
+            &$sessionLikes
+        ) {
+            $product = Product::where('status', true)->lockForUpdate()->findOrFail($id);
+            $pid = (int) $product->id;
+            $likeKey = "prod_like:{$pid}:{$visitorHash}";
+            $ipCapKey = "prod_like_ip:{$pid}:{$ipHash}";
+
+            $likedInCache = $hasCacheTable && DB::table('cache')
+                ->where('key', $likeKey)
+                ->where('expiration', '>', $now)
+                ->exists();
+
+            $alreadyLiked = !empty($sessionLikes[$pid]) || $likedInCache;
+            $liked = $alreadyLiked;
+
+            if ($action === 'like' && !$alreadyLiked) {
+                $allowedByIp = true;
+                $ipCount = 0;
+
+                if ($hasCacheTable) {
+                    $ipRow = DB::table('cache')->where('key', $ipCapKey)->first();
+                    $ipCount = ($ipRow && $ipRow->expiration > $now) ? (int) $ipRow->value : 0;
+                    // Máx. 5 likes activos desde una misma IP por producto en 24h (frena scripts sin cookies)
+                    $allowedByIp = $ipCount < 5;
+                }
+
+                if ($allowedByIp) {
+                    $product->increment('likes');
+                    $sessionLikes[$pid] = true;
+                    $liked = true;
+
+                    if ($hasCacheTable) {
+                        DB::table('cache')->upsert(
+                            [['key' => $likeKey, 'value' => '1', 'expiration' => $now + 31536000]],
+                            ['key'],
+                            ['value', 'expiration']
+                        );
+                        DB::table('cache')->upsert(
+                            [['key' => $ipCapKey, 'value' => (string) ($ipCount + 1), 'expiration' => $now + 86400]],
+                            ['key'],
+                            ['value', 'expiration']
+                        );
+                    }
+                }
+            } elseif ($action === 'unlike' && $alreadyLiked) {
+                if ($product->likes > 0) {
+                    $product->decrement('likes');
+                }
+                unset($sessionLikes[$pid]);
+                $liked = false;
+
+                if ($hasCacheTable) {
+                    DB::table('cache')->where('key', $likeKey)->delete();
+                    $ipRow = DB::table('cache')->where('key', $ipCapKey)->first();
+                    if ($ipRow && $ipRow->expiration > $now && (int) $ipRow->value > 0) {
+                        DB::table('cache')
+                            ->where('key', $ipCapKey)
+                            ->update(['value' => (string) max(0, (int) $ipRow->value - 1)]);
+                    }
+                }
+            }
+
+            return [
+                'likes' => (int) $product->fresh()->likes,
+                'liked' => $liked,
+            ];
+        });
+
+        session([$sessionKey => $sessionLikes]);
+
+        return response()->json($result);
+    }
+
+    private function resolveVisitorHash(Request $request): string
+    {
+        $vid = $request->cookie('catalog_vid');
+        if (empty($vid) || !is_string($vid) || strlen($vid) > 64) {
+            $vid = session('catalog_vid');
+            if (empty($vid)) {
+                $vid = (string) Str::uuid();
+                session(['catalog_vid' => $vid]);
+            }
+            cookie()->queue(cookie('catalog_vid', $vid, 60 * 24 * 365));
+        }
+
+        return hash('sha256', tenant('id') . '|' . $vid);
     }
 }

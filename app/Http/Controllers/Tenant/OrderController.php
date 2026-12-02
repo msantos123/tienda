@@ -8,8 +8,10 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 
 class OrderController extends Controller
 {
@@ -42,72 +44,108 @@ class OrderController extends Controller
             $rawCounts = Order::selectRaw("current_status::text, count(*) as total")
                 ->groupBy('current_status')
                 ->get();
-            
+
             foreach ($rawCounts as $row) {
                 if (isset($statusCounts[$row->current_status])) {
                     $statusCounts[$row->current_status] = (int) $row->total;
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
-        // Productos para la Venta Rápida
-        $products = Product::where('status', true)->get(['id', 'name', 'price', 'sale_price', 'sku', 'images']);
+        // Productos activos para la Venta Rápida (incluyendo stock disponible)
+        $products = Product::where('status', true)
+            ->get(['id', 'name', 'price', 'sale_price', 'sku', 'stock', 'images']);
 
         return Inertia::render('Tenant/Orders/Index', [
-            'orders' => $orders,
-            'filters' => $request->only(['search', 'status']),
+            'orders'       => $orders,
+            'filters'      => $request->only(['search', 'status']),
             'statusCounts' => $statusCounts,
-            'products' => $products,
+            'products'     => $products,
         ]);
     }
 
     /**
-     * Store quick sale manually from Dashboard.
+     * Store quick sale manually from Dashboard (nace como 'completado': valida/descuenta stock y suma sales_count).
      */
     public function storeQuickSale(Request $request)
     {
         $validated = $request->validate([
-            'customer_name' => 'nullable|string|max:255',
-            'phone_number' => 'nullable|string|max:30',
-            'notes' => 'nullable|string',
-            'items' => 'required|array|min:1',
+            'customer_name'      => 'nullable|string|max:255',
+            'phone_number'       => 'nullable|string|max:30',
+            'notes'              => 'nullable|string',
+            'items'              => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.quantity'   => 'required|integer|min:1',
         ]);
 
-        $order = Order::create([
-            'reference' => 'QS-' . strtoupper(Str::random(6)),
-            'customer_name' => $validated['customer_name'] ?? null,
-            'phone_number' => $validated['phone_number'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'current_status' => 'completado',
-            'total_amount' => 0, // Se calcula abajo
-        ]);
-
-        $total = 0;
+        // Agrupar cantidades por producto por si el mismo producto se envía repetido
+        $requestedByProduct = [];
         foreach ($validated['items'] as $item) {
-            $product = Product::findOrFail($item['product_id']);
-            $price = $product->sale_price ?? $product->price ?? 0;
-            $subtotal = $price * $item['quantity'];
-            $total += $subtotal;
-
-            $product->increment('sales_count', $item['quantity']);
-
-            OrderItem::create([
-                'order_id' => $order->id,
-                'product_id' => $product->id,
-                'quantity' => $item['quantity'],
-                'unit_price' => $price,
-            ]);
+            $pid = (int) $item['product_id'];
+            $requestedByProduct[$pid] = ($requestedByProduct[$pid] ?? 0) + (int) $item['quantity'];
         }
 
-        $order->update(['total_amount' => $total]);
+        try {
+            DB::transaction(function () use ($validated, $requestedByProduct) {
+                $products = Product::whereIn('id', array_keys($requestedByProduct))
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
-        return redirect()->back()->with('success', 'Venta rápida registrada correctamente.');
+                foreach ($requestedByProduct as $pid => $requiredQty) {
+                    $product = $products->get($pid);
+                    if (!$product || !$product->status) {
+                        throw new \RuntimeException('Uno de los productos seleccionados ya no está activo.');
+                    }
+                    if ($product->stock < $requiredQty) {
+                        throw new \RuntimeException(
+                            "Stock insuficiente para '{$product->name}' (disponible: {$product->stock}, solicitado: {$requiredQty})."
+                        );
+                    }
+                }
+
+                $order = Order::create([
+                    'reference'      => 'QS-' . strtoupper(Str::random(6)),
+                    'customer_name'  => $validated['customer_name'] ?? null,
+                    'phone_number'   => $validated['phone_number'] ?? null,
+                    'notes'          => $validated['notes'] ?? null,
+                    'current_status' => 'completado',
+                    'total_amount'   => 0,
+                ]);
+
+                $total = 0;
+                foreach ($validated['items'] as $item) {
+                    $product = $products->get((int) $item['product_id']);
+                    $qty = (int) $item['quantity'];
+                    $price = $product->sale_price ?? $product->price ?? 0;
+                    $subtotal = $price * $qty;
+                    $total += $subtotal;
+
+                    OrderItem::create([
+                        'order_id'   => $order->id,
+                        'product_id' => $product->id,
+                        'quantity'   => $qty,
+                        'unit_price' => $price,
+                    ]);
+
+                    $product->decrement('stock', $qty);
+                    $product->increment('sales_count', $qty);
+                }
+
+                $order->update(['total_amount' => $total]);
+            });
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', 'Venta rápida registrada y stock actualizado correctamente.');
     }
 
     /**
-     * Update order status
+     * Update order status.
+     * - Al pasar a 'completado': valida stock disponible, descuenta stock e incrementa sales_count.
+     * - Al salir de 'completado' (hacia 'pendiente' o 'cancelado'): restaura stock y revierte sales_count.
      */
     public function updateStatus(Request $request, Order $order)
     {
@@ -115,81 +153,225 @@ class OrderController extends Controller
             'status' => 'required|in:pendiente,completado,cancelado',
         ]);
 
-        $order->update(['current_status' => $validated['status']]);
+        $newStatus = $validated['status'];
+
+        try {
+            DB::transaction(function () use ($order, $newStatus) {
+                $lockedOrder = Order::with('items')->lockForUpdate()->findOrFail($order->id);
+                $oldStatus = $lockedOrder->current_status;
+
+                if ($oldStatus === $newStatus) {
+                    return;
+                }
+
+                $qtyByProduct = [];
+                foreach ($lockedOrder->items as $item) {
+                    if ($item->product_id) {
+                        $pid = (int) $item->product_id;
+                        $qtyByProduct[$pid] = ($qtyByProduct[$pid] ?? 0) + (int) $item->quantity;
+                    }
+                }
+
+                $products = !empty($qtyByProduct)
+                    ? Product::whereIn('id', array_keys($qtyByProduct))->lockForUpdate()->get()->keyBy('id')
+                    : collect();
+
+                // Transición hacia 'completado' -> descontar stock y sumar venta real
+                if ($oldStatus !== 'completado' && $newStatus === 'completado') {
+                    foreach ($qtyByProduct as $pid => $requiredQty) {
+                        $product = $products->get($pid);
+                        if (!$product) {
+                            throw new \RuntimeException('No se puede completar el pedido porque uno de los productos fue eliminado.');
+                        }
+                        if ($product->stock < $requiredQty) {
+                            throw new \RuntimeException(
+                                "Stock insuficiente para '{$product->name}' (disponible: {$product->stock}, requerido: {$requiredQty})."
+                            );
+                        }
+                    }
+
+                    foreach ($qtyByProduct as $pid => $requiredQty) {
+                        $product = $products->get($pid);
+                        $product->decrement('stock', $requiredQty);
+                        $product->increment('sales_count', $requiredQty);
+                    }
+                }
+
+                // Transición saliendo de 'completado' -> devolver stock y restar venta
+                if ($oldStatus === 'completado' && $newStatus !== 'completado') {
+                    foreach ($qtyByProduct as $pid => $qty) {
+                        $product = $products->get($pid);
+                        if ($product) {
+                            $product->increment('stock', $qty);
+                            $newSalesCount = max(0, (int) $product->sales_count - $qty);
+                            $product->update(['sales_count' => $newSalesCount]);
+                        }
+                    }
+                }
+
+                $lockedOrder->update(['current_status' => $newStatus]);
+            });
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->back()->with('success', 'Estado del pedido actualizado.');
     }
 
     /**
-     * Delete order
+     * Delete order (si estaba completado, restaura stock y sales_count para mantener consistencia).
      */
     public function destroy(Order $order)
     {
-        $order->delete();
+        DB::transaction(function () use ($order) {
+            $lockedOrder = Order::with('items')->lockForUpdate()->findOrFail($order->id);
+
+            if ($lockedOrder->current_status === 'completado') {
+                $qtyByProduct = [];
+                foreach ($lockedOrder->items as $item) {
+                    if ($item->product_id) {
+                        $pid = (int) $item->product_id;
+                        $qtyByProduct[$pid] = ($qtyByProduct[$pid] ?? 0) + (int) $item->quantity;
+                    }
+                }
+
+                if (!empty($qtyByProduct)) {
+                    $products = Product::whereIn('id', array_keys($qtyByProduct))
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                    foreach ($qtyByProduct as $pid => $qty) {
+                        $product = $products->get($pid);
+                        if ($product) {
+                            $product->increment('stock', $qty);
+                            $product->update([
+                                'sales_count' => max(0, (int) $product->sales_count - $qty),
+                            ]);
+                        }
+                    }
+                }
+            }
+
+            $lockedOrder->delete();
+        });
+
         return redirect()->back()->with('success', 'Pedido eliminado.');
     }
 
     /**
-     * Public endpoint to create an order from frontend cart
+     * Public endpoint to create a pending order from frontend cart / product button.
+     * Valida que los productos estén activos y con stock suficiente, y registra intención (whatsapp_clicks)
+     * sin incrementar sales_count ni descontar stock hasta que el admin marque el pedido como completado.
      */
     public function storeCartPublic(Request $request)
     {
         $validated = $request->validate([
-            'customer_phone' => 'nullable|string|max:30',
-            'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'customer_phone'        => 'nullable|string|max:30',
+            'items'                 => 'required|array|min:1',
+            'items.*.product_id'    => 'required|integer',
+            'items.*.quantity'      => 'required|integer|min:1',
             'items.*.buyer_choices' => 'nullable|array',
         ]);
 
         $adminPhone = User::first()?->phone;
         if (!$adminPhone) {
-            return response()->json(['error' => 'La tienda no tiene configurado un número.'], 422);
+            return response()->json(['error' => 'La tienda no tiene configurado un número de WhatsApp.'], 422);
         }
         $phone = preg_replace('/\D/', '', $adminPhone);
 
-        $order = Order::create([
-            'reference' => 'WEB-' . strtoupper(Str::random(6)),
-            'phone_number' => $validated['customer_phone'] ?? null,
-            'current_status' => 'pendiente',
-            'total_amount' => 0,
-        ]);
-
-        $total = 0;
-        $itemsWithPrice = [];
-        $itemsWithoutPrice = [];
-
+        // Agrupar cantidades totales por producto (por si hay varias tallas/colores del mismo producto en el carrito)
+        $requestedByProduct = [];
         foreach ($validated['items'] as $item) {
-            $product = Product::with('attributeValues.attribute')->findOrFail($item['product_id']);
-            $price = $product->sale_price ?? $product->price ?? 0;
-            $subtotal = $price * $item['quantity'];
-            $total += $subtotal;
+            $pid = (int) $item['product_id'];
+            $requestedByProduct[$pid] = ($requestedByProduct[$pid] ?? 0) + (int) $item['quantity'];
+        }
 
-            $product->increment('sales_count', $item['quantity']);
+        $products = Product::with('attributeValues.attribute')
+            ->whereIn('id', array_keys($requestedByProduct))
+            ->get()
+            ->keyBy('id');
 
-            $orderItem = OrderItem::create([
-                'order_id' => $order->id,
-                'product_id' => $product->id,
-                'quantity' => $item['quantity'],
-                'unit_price' => $price,
-                'buyer_choices' => $item['buyer_choices'] ?? null,
-            ]);
+        foreach ($requestedByProduct as $pid => $requiredQty) {
+            $product = $products->get($pid);
+            if (!$product || !$product->status) {
+                $name = $product?->name ?? "#{$pid}";
+                return response()->json([
+                    'error' => "El producto '{$name}' ya no se encuentra disponible.",
+                ], 422);
+            }
 
-            $itemData = [
-                'product' => $product,
-                'quantity' => $item['quantity'],
-                'buyer_choices' => $item['buyer_choices'] ?? null,
-                'subtotal' => $subtotal,
-            ];
+            if ($product->stock <= 0) {
+                return response()->json([
+                    'error' => "El producto '{$product->name}' está agotado.",
+                ], 422);
+            }
 
-            if ($product->show_price) {
-                $itemsWithPrice[] = $itemData;
-            } else {
-                $itemsWithoutPrice[] = $itemData;
+            if ($product->stock < $requiredQty) {
+                return response()->json([
+                    'error' => "Stock insuficiente para '{$product->name}' (disponible: {$product->stock}).",
+                ], 422);
             }
         }
 
-        $order->update(['total_amount' => $total]);
+        $hasWhatsappClicksColumn = Schema::hasColumn('products', 'whatsapp_clicks');
+        $itemsWithPrice = [];
+        $itemsWithoutPrice = [];
+        $total = 0;
+
+        $order = DB::transaction(function () use (
+            $validated,
+            $products,
+            $hasWhatsappClicksColumn,
+            &$itemsWithPrice,
+            &$itemsWithoutPrice,
+            &$total
+        ) {
+            $order = Order::create([
+                'reference'      => 'WEB-' . strtoupper(Str::random(6)),
+                'phone_number'   => $validated['customer_phone'] ?? null,
+                'current_status' => 'pendiente',
+                'total_amount'   => 0,
+            ]);
+
+            foreach ($validated['items'] as $item) {
+                $product = $products->get((int) $item['product_id']);
+                $qty = (int) $item['quantity'];
+                $price = $product->sale_price ?? $product->price ?? 0;
+                $subtotal = $price * $qty;
+                $total += $subtotal;
+
+                // Registrar clic / intención de compra por WhatsApp (no venta cerrada aún)
+                if ($hasWhatsappClicksColumn) {
+                    $product->increment('whatsapp_clicks', $qty);
+                }
+
+                OrderItem::create([
+                    'order_id'      => $order->id,
+                    'product_id'    => $product->id,
+                    'quantity'      => $qty,
+                    'unit_price'    => $price,
+                    'buyer_choices' => $item['buyer_choices'] ?? null,
+                ]);
+
+                $itemData = [
+                    'product'       => $product,
+                    'quantity'      => $qty,
+                    'buyer_choices' => $item['buyer_choices'] ?? null,
+                    'subtotal'      => $subtotal,
+                ];
+
+                if ($product->show_price) {
+                    $itemsWithPrice[] = $itemData;
+                } else {
+                    $itemsWithoutPrice[] = $itemData;
+                }
+            }
+
+            $order->update(['total_amount' => $total]);
+
+            return $order;
+        });
 
         // Generate WhatsApp Message
         $msg = "Hola, me gustaría hacer un pedido (Ref: {$order->reference}):\n\n";
@@ -197,13 +379,17 @@ class OrderController extends Controller
         if (count($itemsWithPrice) > 0) {
             $msg .= "*PRODUCTOS:*\n";
             foreach ($itemsWithPrice as $i) {
-                $specs = "";
+                $specs = '';
                 if (!empty($i['buyer_choices'])) {
                     $details = [];
                     foreach ($i['buyer_choices'] as $k => $v) {
-                        if (!empty($v)) $details[] = "$k: $v";
+                        if (!empty($v)) {
+                            $details[] = "$k: $v";
+                        }
                     }
-                    if (count($details) > 0) $specs = " [" . implode(', ', $details) . "]";
+                    if (count($details) > 0) {
+                        $specs = ' [' . implode(', ', $details) . ']';
+                    }
                 }
                 $msg .= "- {$i['quantity']}x {$i['product']->name} (SKU: {$i['product']->sku}){$specs} - Bs. " . number_format($i['subtotal'], 2) . "\n";
             }
@@ -213,13 +399,17 @@ class OrderController extends Controller
         if (count($itemsWithoutPrice) > 0) {
             $msg .= "¿Qué precio tienen estos productos?\n";
             foreach ($itemsWithoutPrice as $i) {
-                $specs = "";
+                $specs = '';
                 if (!empty($i['buyer_choices'])) {
                     $details = [];
                     foreach ($i['buyer_choices'] as $k => $v) {
-                        if (!empty($v)) $details[] = "$k: $v";
+                        if (!empty($v)) {
+                            $details[] = "$k: $v";
+                        }
                     }
-                    if (count($details) > 0) $specs = " [" . implode(', ', $details) . "]";
+                    if (count($details) > 0) {
+                        $specs = ' [' . implode(', ', $details) . ']';
+                    }
                 }
                 $msg .= "- {$i['quantity']}x {$i['product']->name} (SKU: {$i['product']->sku}){$specs}\n";
             }
@@ -228,7 +418,7 @@ class OrderController extends Controller
         $whatsappUrl = "https://wa.me/{$phone}?text=" . urlencode($msg);
 
         return response()->json([
-            'success' => true,
+            'success'      => true,
             'whatsapp_url' => $whatsappUrl,
         ]);
     }

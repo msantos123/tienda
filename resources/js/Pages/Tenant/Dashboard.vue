@@ -42,13 +42,16 @@
         
         <!-- Tabs -->
         <div class="flex gap-2 mb-6 overflow-x-auto scrollbar-hide pb-2">
-          <button @click="activeChart = 'views'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition', activeChart === 'views' ? 'bg-indigo-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+          <button @click="activeChart = 'views'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap', activeChart === 'views' ? 'bg-indigo-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
             👁️ Más Vistos
           </button>
-          <button @click="activeChart = 'sales'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition', activeChart === 'sales' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
-            🛍️ Más Vendidos / Pedidos
+          <button @click="activeChart = 'whatsapp'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap', activeChart === 'whatsapp' ? 'bg-teal-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+            💬 Intención WhatsApp
           </button>
-          <button @click="activeChart = 'likes'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition', activeChart === 'likes' ? 'bg-rose-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+          <button @click="activeChart = 'sales'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap', activeChart === 'sales' ? 'bg-emerald-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+            🛍️ Más Vendidos
+          </button>
+          <button @click="activeChart = 'likes'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap', activeChart === 'likes' ? 'bg-rose-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
             ❤️ Más Gustados
           </button>
         </div>
@@ -221,6 +224,7 @@ const props = defineProps({
   topViewed: { type: Array, default: () => [] },
   topLiked: { type: Array, default: () => [] },
   topSold: { type: Array, default: () => [] },
+  topWhatsapp: { type: Array, default: () => [] },
 })
 
 const activeChart = ref('views')
@@ -271,6 +275,10 @@ const chartData = computed(() => {
     list = props.topViewed
     labelAttr = 'views'
     bgColors = 'rgba(79, 70, 229, 0.8)' // indigo-600
+  } else if (activeChart.value === 'whatsapp') {
+    list = props.topWhatsapp
+    labelAttr = 'whatsapp_clicks'
+    bgColors = 'rgba(13, 148, 136, 0.8)' // teal-600
   } else if (activeChart.value === 'sales') {
     list = props.topSold
     labelAttr = 'sales_count'
@@ -284,11 +292,18 @@ const chartData = computed(() => {
   // Filtrar solo los que tienen datos > 0
   const validData = list.filter(item => item[labelAttr] > 0)
 
+  const datasetLabels = {
+    views: 'Vistas',
+    whatsapp: 'Intención WhatsApp (unidades)',
+    sales: 'Unidades vendidas',
+    likes: 'Me gusta',
+  }
+
   return {
     labels: validData.map(p => p.name),
     datasets: [
       {
-        label: activeChart.value === 'views' ? 'Vistas' : (activeChart.value === 'sales' ? 'Pedidos' : 'Me gusta'),
+        label: datasetLabels[activeChart.value] || 'Total',
         backgroundColor: bgColors,
         borderRadius: 6,
         data: validData.map(p => p[labelAttr])

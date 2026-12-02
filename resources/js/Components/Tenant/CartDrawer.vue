@@ -196,7 +196,7 @@ const submitCart = async () => {
     }
   } catch (error) {
     console.error('Error al enviar el carrito:', error)
-    alert('Hubo un error al procesar el pedido. Por favor intenta de nuevo.')
+    alert(error.response?.data?.error || 'Hubo un error al procesar el pedido. Por favor intenta de nuevo.')
   } finally {
     isSubmitting.value = false
   }

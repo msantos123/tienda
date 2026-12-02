@@ -16,8 +16,9 @@ php artisan route:cache
 php artisan view:cache
 php artisan event:cache
 
-echo "[3/6] Ejecutando migraciones centrales..."
+echo "[3/6] Ejecutando migraciones centrales y de tenants..."
 php artisan migrate --force
+php artisan tenants:migrate --force || true
 
 echo "[4/6] Storage symlink..."
 php artisan storage:link 2>/dev/null || true

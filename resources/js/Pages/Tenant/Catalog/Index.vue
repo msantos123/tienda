@@ -320,8 +320,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { router } from '@inertiajs/vue3'
-import { Head } from '@inertiajs/vue3'
+import { router, Head, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import CartDrawer from '../../../Components/Tenant/CartDrawer.vue'
 import { useCart } from '../../../composables/useCart'
@@ -474,11 +473,16 @@ const handleScroll = () => {
 }
 
 // ── Lógica de Me Gusta (Likes) ────────────────────────────────────────────────
+const page = usePage()
+const likesStorageKey = computed(() => {
+  const tid = page.props?.tenant?.id || window.Laravel?.tenant || 'default'
+  return `tenant_liked_products_${tid}`
+})
 const likedProducts = ref(new Set())
 
 const loadLikedProducts = () => {
   try {
-    const stored = localStorage.getItem('tenant_liked_products')
+    const stored = localStorage.getItem(likesStorageKey.value)
     if (stored) {
       likedProducts.value = new Set(JSON.parse(stored))
     }
@@ -488,7 +492,7 @@ const loadLikedProducts = () => {
 }
 
 const saveLikedProducts = () => {
-  localStorage.setItem('tenant_liked_products', JSON.stringify([...likedProducts.value]))
+  localStorage.setItem(likesStorageKey.value, JSON.stringify([...likedProducts.value]))
 }
 
 const isLiked = (id) => likedProducts.value.has(id)
@@ -511,8 +515,14 @@ const toggleLike = async (product) => {
   
   try {
     const res = await axios.post(route('tenant.catalog.toggle-like', { id: product.id }), { action })
-    // Sincronizar el conteo real del server
+    // Sincronizar el conteo y estado real del servidor
     product.likes = res.data.likes
+    if (typeof res.data.liked === 'boolean') {
+      if (res.data.liked) likedProducts.value.add(product.id)
+      else likedProducts.value.delete(product.id)
+      likedProducts.value = new Set(likedProducts.value)
+      saveLikedProducts()
+    }
   } catch (e) {
     console.error('Error toggling like:', e)
     // Rollback en caso de error

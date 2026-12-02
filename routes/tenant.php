@@ -54,6 +54,9 @@ Route::middleware([
             $topViewed = \App\Models\Product::orderByDesc('views')->take(10)->get(['id', 'name', 'views']);
             $topLiked = \App\Models\Product::orderByDesc('likes')->take(10)->get(['id', 'name', 'likes']);
             $topSold = \App\Models\Product::orderByDesc('sales_count')->take(10)->get(['id', 'name', 'sales_count']);
+            $topWhatsapp = \Illuminate\Support\Facades\Schema::hasColumn('products', 'whatsapp_clicks')
+                ? \App\Models\Product::orderByDesc('whatsapp_clicks')->take(10)->get(['id', 'name', 'whatsapp_clicks'])
+                : collect();
 
             return inertia('Tenant/Dashboard', [
                 'user' => auth()->user(),
@@ -63,6 +66,7 @@ Route::middleware([
                 'topViewed' => $topViewed,
                 'topLiked' => $topLiked,
                 'topSold' => $topSold,
+                'topWhatsapp' => $topWhatsapp,
             ]);
         })->name('tenant.dashboard');
 

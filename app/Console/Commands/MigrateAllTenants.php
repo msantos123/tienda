@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Tenant;
 use Illuminate\Console\Command;
-use Stancl\Tenancy\Facades\Tenancy;
 
 class MigrateAllTenants extends Command
 {
@@ -13,7 +13,7 @@ class MigrateAllTenants extends Command
 
     public function handle(): int
     {
-        $tenants = \Stancl\Tenancy\Database\Models\Tenant::all();
+        $tenants = Tenant::all();
 
         if ($tenants->isEmpty()) {
             $this->info('No tenants found. Skipping.');
@@ -42,7 +42,12 @@ class MigrateAllTenants extends Command
             } catch (\Throwable $e) {
                 $this->error("    ✗ Error on tenant [{$tenant->id}]: " . $e->getMessage());
             } finally {
-                tenancy()->end();
+                try {
+                    if (tenancy()->initialized) {
+                        tenancy()->end();
+                    }
+                } catch (\Throwable $ignore) {
+                }
             }
         }
 
