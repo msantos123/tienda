@@ -18,6 +18,11 @@ class Category extends Model
         return $this->hasMany(Product::class);
     }
 
+    public function subcategories(): HasMany
+    {
+        return $this->hasMany(Subcategory::class);
+    }
+
     public function attributes(): BelongsToMany
     {
         return $this->belongsToMany(Attribute::class, 'category_attribute')

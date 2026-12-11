@@ -21,7 +21,7 @@ class ProductController extends Controller
      */
     public function index(): Response
     {
-        $products = Product::with('category')->latest()->paginate(10);
+        $products = Product::with(['category', 'subcategory'])->latest()->paginate(10);
         
         return Inertia::render('Tenant/Products/Index', [
             'products' => $products,
@@ -61,8 +61,9 @@ class ProductController extends Controller
 
             // Create the main product
             $product = Product::create([
-                'category_id' => $validated['category_id'],
-                'sku'         => $validated['sku'],
+                'category_id'    => $validated['category_id'],
+                'subcategory_id' => $validated['subcategory_id'] ?? null,
+                'sku'            => $validated['sku'],
                 'name'        => $validated['name'],
                 'slug'        => $validated['slug'],
                 'description' => $validated['description'] ?? null,
@@ -115,6 +116,11 @@ class ProductController extends Controller
         $request->validate([
             // Campos compartidos
             'category_id'        => ['required', 'exists:categories,id'],
+            'subcategory_id'     => [
+                'nullable',
+                \Illuminate\Validation\Rule::exists('subcategories', 'id')
+                    ->where(fn ($q) => $q->where('category_id', $request->input('category_id'))),
+            ],
             'description'        => ['nullable', 'string'],
             'video_url'          => ['nullable', 'string', 'url', 'max:500'],
             'price'              => ['required', 'numeric', 'min:0'],
@@ -142,8 +148,9 @@ class ProductController extends Controller
         ]);
 
         $sharedData = [
-            'category_id' => $request->category_id,
-            'description' => $request->description,
+            'category_id'    => $request->category_id,
+            'subcategory_id' => $request->subcategory_id ?: null,
+            'description'    => $request->description,
             'video_url'   => VideoUrlNormalizer::normalize($request->video_url),
             'price'       => $request->price,
             'sale_price'  => $request->sale_price,
@@ -242,8 +249,9 @@ class ProductController extends Controller
             }
 
             $product->update([
-                'category_id' => $validated['category_id'],
-                'sku'         => $validated['sku'],
+                'category_id'    => $validated['category_id'],
+                'subcategory_id' => $validated['subcategory_id'] ?? null,
+                'sku'            => $validated['sku'],
                 'name'        => $validated['name'],
                 'slug'        => $validated['slug'],
                 'description' => $validated['description'] ?? null,
@@ -346,9 +354,14 @@ class ProductController extends Controller
                 ];
             })->values();
 
+        $subcategories = $category->subcategories()
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
+
         return response()->json([
             'attributes'       => $adminAttributes,
             'buyer_attributes' => $buyerAttributes,
+            'subcategories'    => $subcategories,
         ]);
     }
 }

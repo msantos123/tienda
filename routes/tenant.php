@@ -4,25 +4,26 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Tenant\TenantAuthController;
 use Illuminate\Support\Facades\Route;
-use Stancl\Tenancy\Middleware\InitializeTenancyByPath;
+use Stancl\Tenancy\Middleware\InitializeTenancyByDomainOrSubdomain;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
 |--------------------------------------------------------------------------
-| Estas rutas son accesibles usando la ruta del tenant como prefijo (ej: /vertice).
-| El middleware InitializeTenancyByPath identifica el tenant basándose en el
-| parámetro {tenant} y cambia el contexto de la base de datos a su schema en PostgreSQL.
+| Estas rutas son accesibles mediante el subdominio o dominio propio del tenant
+| (ej: https://vertice.zagasystem.cc/catalogo o http://vertice.localhost/catalogo).
 |*/
 
 Route::middleware([
     'web',
-    InitializeTenancyByPath::class,
-])->prefix('{tenant}')->where(['tenant' => '^(?!admin|api|up|storage)[a-zA-Z0-9_-]+$'])->group(function () {
+    InitializeTenancyByDomainOrSubdomain::class,
+    PreventAccessFromCentralDomains::class,
+])->group(function () {
 
-    // Ruta raíz del tenant
+    // Ruta raíz del subdominio del tenant: abre directo el catálogo público
     Route::get('/', function () {
-        return redirect()->route('tenant.login');
+        return redirect()->route('tenant.catalog.index');
     });
 
     // Login del tenant
@@ -95,6 +96,14 @@ Route::middleware([
         Route::get('/settings/categories/{category}/edit', [\App\Http\Controllers\Tenant\CategoryController::class, 'edit'])->name('tenant.settings.categories.edit');
         Route::put('/settings/categories/{category}', [\App\Http\Controllers\Tenant\CategoryController::class, 'update'])->name('tenant.settings.categories.update');
         Route::delete('/settings/categories/{category}', [\App\Http\Controllers\Tenant\CategoryController::class, 'destroy'])->name('tenant.settings.categories.destroy');
+
+        // Subcategorías (Agrupaciones para campañas)
+        Route::get('/settings/subcategories', [\App\Http\Controllers\Tenant\SubcategoryController::class, 'index'])->name('tenant.settings.subcategories.index');
+        Route::get('/settings/subcategories/create', [\App\Http\Controllers\Tenant\SubcategoryController::class, 'create'])->name('tenant.settings.subcategories.create');
+        Route::post('/settings/subcategories', [\App\Http\Controllers\Tenant\SubcategoryController::class, 'store'])->name('tenant.settings.subcategories.store');
+        Route::get('/settings/subcategories/{subcategory}/edit', [\App\Http\Controllers\Tenant\SubcategoryController::class, 'edit'])->name('tenant.settings.subcategories.edit');
+        Route::put('/settings/subcategories/{subcategory}', [\App\Http\Controllers\Tenant\SubcategoryController::class, 'update'])->name('tenant.settings.subcategories.update');
+        Route::delete('/settings/subcategories/{subcategory}', [\App\Http\Controllers\Tenant\SubcategoryController::class, 'destroy'])->name('tenant.settings.subcategories.destroy');
 
         // Atributos
         Route::get('/settings/attributes', [\App\Http\Controllers\Tenant\AttributeController::class, 'index'])->name('tenant.settings.attributes.index');

@@ -83,6 +83,20 @@
               :class="['flex-none px-4 py-1.5 rounded-full text-xs font-semibold border transition whitespace-nowrap', localFilters.category === cat.slug ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/20' : 'bg-slate-800/80 border-slate-700/80 text-slate-300 hover:border-indigo-600 hover:text-white']"
             >{{ cat.name }}</button>
           </div>
+
+          <!-- Subcategorías dinámicas de la categoría seleccionada -->
+          <div v-if="visibleSubcategories.length > 0" class="flex gap-2 overflow-x-auto scrollbar-hide pt-2">
+            <button
+              @click="selectSubcategory('')"
+              :class="['flex-none px-3.5 py-1 rounded-full text-[11px] font-semibold border transition whitespace-nowrap', !localFilters.subcategory ? 'bg-cyan-600 border-cyan-500 text-white shadow' : 'bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-500 hover:text-white']"
+            >Todas</button>
+            <button
+              v-for="sub in visibleSubcategories"
+              :key="sub.id"
+              @click="selectSubcategory(sub.slug)"
+              :class="['flex-none px-3.5 py-1 rounded-full text-[11px] font-semibold border transition whitespace-nowrap', localFilters.subcategory === sub.slug ? 'bg-cyan-600 border-cyan-500 text-white shadow' : 'bg-slate-900 border-slate-700/80 text-slate-300 hover:border-cyan-500 hover:text-white']"
+            >{{ sub.name }}</button>
+          </div>
         </div>
       </div>
     </header>
@@ -332,6 +346,7 @@ import { useCart } from '../../../composables/useCart'
 const props = defineProps({
   products: Object,
   categories: Array,
+  subcategories: { type: Array, default: () => [] },
   priceRange: Object,
   filters: Object,
   adminPhone: String,
@@ -345,11 +360,24 @@ const { addToCart, isCartOpen, totalItemsCount } = useCart()
 const drawerOpen   = ref(false)
 const searchInput  = ref(props.filters.q || '')
 const localFilters = ref({
-  category:  props.filters.category  || '',
-  min_price: props.filters.min_price || '',
-  max_price: props.filters.max_price || '',
-  in_stock:  props.filters.in_stock  || false,
-  sort:      props.filters.sort      || 'newest',
+  category:    props.filters.category    || '',
+  subcategory: props.filters.subcategory || '',
+  min_price:   props.filters.min_price   || '',
+  max_price:   props.filters.max_price   || '',
+  in_stock:    props.filters.in_stock    || false,
+  sort:        props.filters.sort        || 'newest',
+})
+
+const visibleSubcategories = computed(() => {
+  if (!props.subcategories || props.subcategories.length === 0) return []
+  if (localFilters.value.category) {
+    const cat = props.categories.find(c => c.slug === localFilters.value.category)
+    return cat ? props.subcategories.filter(s => s.category_id === cat.id) : []
+  }
+  if (localFilters.value.subcategory) {
+    return props.subcategories
+  }
+  return []
 })
 
 // ── Acumulación de productos para "Cargar más" ─────────────────────────────────
@@ -376,11 +404,12 @@ watch(() => props.products, (newProducts) => {
 
 const buildParams = () => {
   const params = {}
-  if (searchInput.value)          params.q         = searchInput.value
-  if (localFilters.value.category)  params.category  = localFilters.value.category
-  if (localFilters.value.min_price) params.min_price = localFilters.value.min_price
-  if (localFilters.value.max_price) params.max_price = localFilters.value.max_price
-  if (localFilters.value.in_stock)  params.in_stock  = '1'
+  if (searchInput.value)             params.q           = searchInput.value
+  if (localFilters.value.category)    params.category    = localFilters.value.category
+  if (localFilters.value.subcategory) params.subcategory = localFilters.value.subcategory
+  if (localFilters.value.min_price)   params.min_price   = localFilters.value.min_price
+  if (localFilters.value.max_price)   params.max_price   = localFilters.value.max_price
+  if (localFilters.value.in_stock)    params.in_stock    = '1'
   if (localFilters.value.sort && localFilters.value.sort !== 'newest') params.sort = localFilters.value.sort
   return params
 }
@@ -420,8 +449,9 @@ const extraFiltersCount = computed(() => {
 
 const activeFiltersCount = computed(() => {
   let count = extraFiltersCount.value
-  if (props.filters.q)        count++
-  if (props.filters.category) count++
+  if (props.filters.q)           count++
+  if (props.filters.category)    count++
+  if (props.filters.subcategory) count++
   return count
 })
 
@@ -439,6 +469,12 @@ const applyFilters = (newFilters) => {
 
 const selectCategory = (slug) => {
   localFilters.value.category = slug
+  localFilters.value.subcategory = ''
+  applyFilters(localFilters.value)
+}
+
+const selectSubcategory = (slug) => {
+  localFilters.value.subcategory = slug
   applyFilters(localFilters.value)
 }
 
@@ -450,7 +486,7 @@ const clearAdvancedFilters = () => {
 
 const clearFilters = () => {
   searchInput.value = ''
-  localFilters.value = { category: '', min_price: '', max_price: '', in_stock: false, sort: 'newest' }
+  localFilters.value = { category: '', subcategory: '', min_price: '', max_price: '', in_stock: false, sort: 'newest' }
   isAppendingPage.value = false
   router.get(window.location.pathname, {}, { replace: true })
 }

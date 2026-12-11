@@ -61,6 +61,25 @@
               </div>
             </div>
           </div>
+
+          <div v-if="subcategories.length > 0">
+            <label class="block text-slate-300 text-sm font-semibold mb-2">Subcategoría (Opcional · para campañas)</label>
+            <div class="relative">
+              <select
+                v-model="form.subcategory_id"
+                class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white text-base appearance-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition pr-10"
+              >
+                <option value="">Sin subcategoría</option>
+                <option v-for="sub in subcategories" :key="sub.id" :value="sub.id">
+                  {{ sub.name }}
+                </option>
+              </select>
+              <div class="absolute inset-y-0 right-4 flex items-center pointer-events-none">
+                <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              </div>
+            </div>
+            <p v-if="form.errors.subcategory_id" class="text-rose-400 text-xs mt-2">{{ form.errors.subcategory_id }}</p>
+          </div>
           
           <div class="grid grid-cols-2 gap-4">
             <div>
@@ -308,10 +327,12 @@ const props = defineProps({
 })
 
 const attributes = ref([])
+const subcategories = ref([])
 const loadingAttributes = ref(false)
 
 const form = useForm({
   category_id: props.product.category_id,
+  subcategory_id: props.product.subcategory_id || '',
   sku: props.product.sku,
   name: props.product.name,
   slug: props.product.slug,
@@ -337,7 +358,9 @@ onMounted(() => {
 const fetchAttributes = async (isInitialLoad = false) => {
   if (!form.category_id) {
     attributes.value = []
+    subcategories.value = []
     form.attributes = {}
+    form.subcategory_id = ''
     return
   }
 
@@ -346,6 +369,10 @@ const fetchAttributes = async (isInitialLoad = false) => {
   try {
     const response = await axios.get(route('tenant.api.categories.attributes', form.category_id))
     attributes.value = response.data.attributes
+    subcategories.value = response.data.subcategories || []
+    if (!isInitialLoad && !subcategories.value.some(s => s.id === form.subcategory_id)) {
+      form.subcategory_id = ''
+    }
     
     const newAttributesObj = {}
     

@@ -69,7 +69,7 @@
               <a
                 v-for="domain in tenant.domains"
                 :key="domain.id"
-                :href="`http://${domain.domain}:8000`"
+                :href="tenantExternalUrl(domain.domain)"
                 target="_blank"
                 class="flex items-center justify-between text-slate-300 hover:text-indigo-400 text-sm transition group/link"
               >
@@ -109,4 +109,11 @@ const props = defineProps({
     default: () => []
   }
 })
+
+const tenantExternalUrl = (domain) => {
+  if (typeof window === 'undefined') return `https://${domain}/catalogo`
+  const protocol = window.location.protocol
+  const port = window.location.port ? `:${window.location.port}` : ''
+  return `${protocol}//${domain}${port}/catalogo`
+}
 </script>

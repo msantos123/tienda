@@ -116,6 +116,14 @@
             </button>
             <p v-if="form.errors.category_id" class="text-rose-400 text-xs mt-2">{{ form.errors.category_id }}</p>
           </div>
+          <div v-if="subcategories.length > 0">
+            <label class="block text-slate-300 text-sm font-semibold mb-2">Subcategoría (Opcional · para campañas)</label>
+            <select v-model="form.subcategory_id" class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition">
+              <option value="">Sin subcategoría</option>
+              <option v-for="sub in subcategories" :key="sub.id" :value="sub.id">{{ sub.name }}</option>
+            </select>
+            <p v-if="form.errors.subcategory_id" class="text-rose-400 text-xs mt-2">{{ form.errors.subcategory_id }}</p>
+          </div>
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label class="block text-slate-300 text-sm font-semibold mb-2">SKU *</label>
@@ -229,6 +237,15 @@
             </button>
           </div>
 
+          <!-- Subcategoría (Compartida) -->
+          <div v-if="subcategories.length > 0">
+            <label class="block text-slate-300 text-sm font-semibold mb-2">Subcategoría (Opcional · para campañas)</label>
+            <select v-model="bulkForm.subcategory_id" class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition">
+              <option value="">Sin subcategoría</option>
+              <option v-for="sub in subcategories" :key="sub.id" :value="sub.id">{{ sub.name }}</option>
+            </select>
+          </div>
+
           <!-- Descripción -->
           <div>
             <label class="block text-slate-300 text-sm font-semibold mb-2">Descripción</label>
@@ -311,6 +328,15 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               Añadir
             </button>
+          </div>
+
+          <!-- Subcategoría (Compartida) -->
+          <div v-if="subcategories.length > 0">
+            <label class="block text-slate-300 text-sm font-semibold mb-2">Subcategoría (Opcional · para campañas)</label>
+            <select v-model="bulkForm.subcategory_id" class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition">
+              <option value="">Sin subcategoría</option>
+              <option v-for="sub in subcategories" :key="sub.id" :value="sub.id">{{ sub.name }}</option>
+            </select>
           </div>
 
           <!-- Card de cada variante -->
@@ -463,6 +489,7 @@ const mode = ref('single') // 'single' | 'bulk'
 
 // ── Estado compartido ─────────────────────────────────────────────────────────
 const attributes     = ref([])
+const subcategories  = ref([])
 const loadingAttributes = ref(false)
 const showCategoryModal = ref(false)
 const searchQuery    = ref('')
@@ -474,6 +501,7 @@ const activeCategoryId = ref('')
 // ── MODO SINGLE ───────────────────────────────────────────────────────────────
 const form = useForm({
   category_id: '',
+  subcategory_id: '',
   sku: '', name: '', slug: '', description: '',
   price: '', sale_price: '', show_price: true,
   stock: 0, show_stock: true, status: true,
@@ -540,7 +568,8 @@ const submitSingle = () => {
 // ── MODO BULK ─────────────────────────────────────────────────────────────────
 const bulkForm = useForm({
   category_id: '',
-  description: '', price: '', sale_price: '',
+  subcategory_id: '',
+  description: '', video_url: '', price: '', sale_price: '',
   show_price: true, stock: 0, show_stock: true, status: true,
   attributes: {}
 })
@@ -600,7 +629,9 @@ const submitBulk = () => {
   // Construir FormData manualmente porque tenemos archivos en array
   const data = new FormData()
   data.append('category_id',  bulkForm.category_id)
+  if (bulkForm.subcategory_id) data.append('subcategory_id', bulkForm.subcategory_id)
   data.append('description',  bulkForm.description ?? '')
+  if (bulkForm.video_url) data.append('video_url', bulkForm.video_url)
   data.append('price',        bulkForm.price)
   if (bulkForm.sale_price) data.append('sale_price', bulkForm.sale_price)
   data.append('show_price',   bulkForm.show_price  ? '1' : '0')
@@ -659,11 +690,17 @@ const updateSelectedCategoryName = () => {
 // ── Atributos dinámicos ────────────────────────────────────────────────────────
 const fetchAttributes = async () => {
   const catId = mode.value === 'single' ? form.category_id : bulkForm.category_id
-  if (!catId) { attributes.value = []; return }
+  if (!catId) { attributes.value = []; subcategories.value = []; return }
   loadingAttributes.value = true
   try {
     const res = await axios.get(route('tenant.api.categories.attributes', catId))
     attributes.value = res.data.attributes
+    subcategories.value = res.data.subcategories || []
+    if (mode.value === 'single') {
+      if (!subcategories.value.some(s => s.id === form.subcategory_id)) form.subcategory_id = ''
+    } else {
+      if (!subcategories.value.some(s => s.id === bulkForm.subcategory_id)) bulkForm.subcategory_id = ''
+    }
     const defaults = {}
     attributes.value.forEach(a => { defaults[a.id] = a.type === 'boolean' ? false : '' })
     if (mode.value === 'single') form.attributes = defaults

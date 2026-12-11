@@ -35,8 +35,13 @@ class StoreProductRequest extends FormRequest
             : 'unique:products,slug';
 
         $rules = [
-            'category_id' => ['required', 'exists:categories,id'],
-            'sku'         => ['required', 'string', $skuRule, 'max:255'],
+            'category_id'    => ['required', 'exists:categories,id'],
+            'subcategory_id' => [
+                'nullable',
+                \Illuminate\Validation\Rule::exists('subcategories', 'id')
+                    ->where(fn ($q) => $q->where('category_id', $this->input('category_id'))),
+            ],
+            'sku'            => ['required', 'string', $skuRule, 'max:255'],
             'name'        => ['required', 'string', 'max:255'],
             'slug'        => ['required', 'string', $slugRule, 'max:255'],
             'description' => ['nullable', 'string'],

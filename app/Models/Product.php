@@ -12,7 +12,7 @@ class Product extends Model
     use HasFactory;
 
     protected $fillable = [
-        'category_id', 'sku', 'name', 'slug', 'description', 
+        'category_id', 'subcategory_id', 'sku', 'name', 'slug', 'description', 
         'price', 'sale_price', 'show_price', 'stock', 'show_stock', 'status', 'images', 'video_url', 'facebook_url', 'youtube_url', 'instagram_url', 'views', 'video_clicks', 'whatsapp_clicks', 'likes', 'sales_count'
     ];
 
@@ -45,6 +45,11 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function subcategory(): BelongsTo
+    {
+        return $this->belongsTo(Subcategory::class);
     }
 
     public function attributeValues(): HasMany

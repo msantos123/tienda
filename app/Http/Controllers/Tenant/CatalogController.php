@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Subcategory;
 use App\Support\AnalyticsTracker;
 use App\Support\VideoUrlNormalizer;
 use Illuminate\Http\Request;
@@ -34,7 +35,9 @@ class CatalogController extends Controller
         }
         $catalogVisits = tenant('catalog_visits') ?? 0;
 
-        $query = Product::with('category')
+        $hasSubcategories = Schema::hasTable('subcategories');
+
+        $query = Product::with($hasSubcategories ? ['category', 'subcategory'] : ['category'])
             ->where('status', true);
 
         // Búsqueda por nombre o SKU
@@ -46,10 +49,22 @@ class CatalogController extends Controller
             });
         }
 
-        // Filtro por categoría
-        if ($request->filled('category')) {
-            $query->whereHas('category', function ($q) use ($request) {
-                $q->where('slug', $request->category);
+        // Filtro por categoría (acepta ?category= o ?categoria=)
+        $categorySlug = trim((string) ($request->input('category') ?? $request->input('categoria') ?? ''));
+        if ($categorySlug !== '') {
+            $query->whereHas('category', function ($q) use ($categorySlug) {
+                $q->where('slug', $categorySlug);
+            });
+        }
+
+        // Filtro por subcategoría (acepta ?subcategory= o ?subcategoria=)
+        $subcategorySlug = trim((string) ($request->input('subcategory') ?? $request->input('subcategoria') ?? ''));
+        if ($hasSubcategories && $subcategorySlug !== '') {
+            $query->whereHas('subcategory', function ($q) use ($subcategorySlug, $categorySlug) {
+                $q->where('slug', $subcategorySlug);
+                if ($categorySlug !== '') {
+                    $q->whereHas('category', fn ($cq) => $cq->where('slug', $categorySlug));
+                }
             });
         }
 
@@ -78,6 +93,9 @@ class CatalogController extends Controller
 
         $products = $query->paginate(12)->withQueryString();
         $categories = Category::all(['id', 'name', 'slug']);
+        $subcategories = $hasSubcategories
+            ? Subcategory::orderBy('name')->get(['id', 'category_id', 'name', 'slug'])
+            : collect();
 
         // Rango de precios global para el slider
         $priceRange = [
@@ -89,18 +107,39 @@ class CatalogController extends Controller
         $adminPhone = tenant()->resolveWhatsappPhone();
 
         $companyName = tenant('company_name') ?: ucfirst((string) tenant('id'));
-        $selectedCategoryName = $request->filled('category')
-            ? $categories->firstWhere('slug', $request->category)?->name
+        $selectedCategoryObj = $categorySlug !== ''
+            ? $categories->firstWhere('slug', $categorySlug)
             : null;
+        $selectedCategoryName = $selectedCategoryObj?->name;
 
-        $seoTitle = $selectedCategoryName
-            ? "{$selectedCategoryName} — {$companyName}"
-            : "Catálogo — {$companyName}";
+        $selectedSubcategoryObj = ($hasSubcategories && $subcategorySlug !== '')
+            ? $subcategories->first(function ($sub) use ($subcategorySlug, $selectedCategoryObj) {
+                return $sub->slug === $subcategorySlug
+                    && (!$selectedCategoryObj || (int) $sub->category_id === (int) $selectedCategoryObj->id);
+            })
+            : null;
+        $selectedSubcategoryName = $selectedSubcategoryObj?->name;
+
+        if ($selectedSubcategoryName && $selectedCategoryName) {
+            $seoTitle = "{$selectedSubcategoryName} · {$selectedCategoryName} — {$companyName}";
+        } elseif ($selectedSubcategoryName) {
+            $seoTitle = "{$selectedSubcategoryName} — {$companyName}";
+        } elseif ($selectedCategoryName) {
+            $seoTitle = "{$selectedCategoryName} — {$companyName}";
+        } else {
+            $seoTitle = "Catálogo — {$companyName}";
+        }
 
         $totalProducts = $products->total();
-        $seoDescription = $totalProducts > 0
-            ? "Explora {$totalProducts} productos disponibles en {$companyName}. Revisa fotos, precios y haz tu pedido directo por WhatsApp."
-            : "Explora el catálogo online de {$companyName} y haz tu pedido directo por WhatsApp.";
+        if ($selectedSubcategoryName) {
+            $seoDescription = $totalProducts > 0
+                ? "Explora {$totalProducts} productos de {$selectedSubcategoryName} en {$companyName}. Haz tu pedido directo por WhatsApp."
+                : "Explora {$selectedSubcategoryName} en {$companyName} y haz tu pedido directo por WhatsApp.";
+        } else {
+            $seoDescription = $totalProducts > 0
+                ? "Explora {$totalProducts} productos disponibles en {$companyName}. Revisa fotos, precios y haz tu pedido directo por WhatsApp."
+                : "Explora el catálogo online de {$companyName} y haz tu pedido directo por WhatsApp.";
+        }
 
         $fallbackProductImage = collect($products->items())
             ->first(fn ($p) => !empty($p->images[0]))?->images[0];
@@ -111,8 +150,12 @@ class CatalogController extends Controller
         }
 
         $seoImage = $this->resolveAbsoluteMediaUrl($request, tenant('company_logo') ?: $fallbackProductImage);
-        $seoUrl = $request->filled('category')
-            ? $request->url() . '?category=' . urlencode((string) $request->category)
+        $canonicalParams = array_filter([
+            'category'    => $categorySlug !== '' ? $categorySlug : null,
+            'subcategory' => $subcategorySlug !== '' ? $subcategorySlug : null,
+        ]);
+        $seoUrl = !empty($canonicalParams)
+            ? $request->url() . '?' . http_build_query($canonicalParams)
             : $request->url();
 
         $seo = [
@@ -124,11 +167,16 @@ class CatalogController extends Controller
             'site_name'   => $companyName,
         ];
 
+        $filtersPayload = $request->only(['q', 'min_price', 'max_price', 'in_stock', 'sort']);
+        $filtersPayload['category'] = $categorySlug;
+        $filtersPayload['subcategory'] = $subcategorySlug;
+
         return Inertia::render('Tenant/Catalog/Index', [
             'products'      => $products,
             'categories'    => $categories,
+            'subcategories' => $subcategories,
             'priceRange'    => $priceRange,
-            'filters'       => $request->only(['q', 'category', 'min_price', 'max_price', 'in_stock', 'sort']),
+            'filters'       => $filtersPayload,
             'adminPhone'    => $adminPhone,
             'catalogVisits' => $catalogVisits,
             'seo'           => $seo,
