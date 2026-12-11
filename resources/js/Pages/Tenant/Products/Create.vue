@@ -1,17 +1,36 @@
 <template>
-  <div class="min-h-screen bg-slate-950 pb-24">
+  <div class="min-h-screen bg-slate-950 pb-28 lg:pb-12">
     <!-- Navbar / Header -->
-    <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
-      <div class="px-4 h-16 flex items-center justify-between">
-        <Link :href="route('tenant.products.index')" class="text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1 p-2 -ml-2">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        </Link>
-        <h1 class="text-white font-bold text-lg">Nuevo Producto</h1>
-        <div class="w-8"></div>
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <Link :href="route('tenant.products.index')" class="text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1 p-2 -ml-2 rounded-xl hover:bg-slate-800/60">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            <span class="hidden sm:inline text-xs font-semibold">Productos</span>
+          </Link>
+          <div class="h-4 w-px bg-slate-800 hidden sm:block"></div>
+          <h1 class="text-white font-bold text-lg">Nuevo Producto</h1>
+        </div>
+
+        <button
+          type="button"
+          @click="mode === 'single' ? submitSingle() : submitBulk()"
+          :disabled="mode === 'single' ? form.processing : bulkForm.processing"
+          :class="[
+            'hidden lg:inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition disabled:opacity-50',
+            mode === 'single'
+              ? 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/25'
+              : 'bg-violet-600 hover:bg-violet-500 shadow-violet-600/25'
+          ]"
+        >
+          <svg v-if="form.processing || bulkForm.processing" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+          <span v-if="mode === 'single'">{{ form.processing ? 'Guardando...' : 'Guardar Producto' }}</span>
+          <span v-else>{{ bulkForm.processing ? 'Creando...' : `Crear ${variants.length} Producto(s)` }}</span>
+        </button>
       </div>
     </header>
 
-    <main class="p-4 max-w-lg mx-auto space-y-5">
+    <main class="p-4 sm:px-6 lg:px-8 max-w-6xl mx-auto space-y-6">
       <!-- Mensajes de estado -->
       <div v-if="$page.props.flash?.success" class="p-4 bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 rounded-2xl flex items-center gap-3 text-sm">
         <svg class="w-6 h-6 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -19,7 +38,7 @@
       </div>
 
       <!-- Selector de modo -->
-      <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-1.5 flex gap-1">
+      <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-1.5 flex gap-1 max-w-md">
         <button
           type="button"
           @click="mode = 'single'"
@@ -63,6 +82,9 @@
           </ul>
         </div>
 
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+          <!-- Columna Derecha en Desktop (Imagen + Comercial) -->
+          <div class="lg:col-span-5 lg:order-2 space-y-5 lg:sticky lg:top-24">
         <!-- Imagen -->
         <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-3">
           <label class="block text-slate-300 text-sm font-semibold mb-1">Imagen Principal del Producto</label>
@@ -72,7 +94,7 @@
             @dragleave.prevent="dragOver = false"
             @drop.prevent="handleDrop($event, null)"
             :class="[
-              'relative border-2 border-dashed rounded-2xl h-48 flex flex-col items-center justify-center cursor-pointer transition overflow-hidden group',
+              'relative border-2 border-dashed rounded-2xl h-48 lg:h-60 flex flex-col items-center justify-center cursor-pointer transition overflow-hidden group',
               dragOver ? 'border-indigo-500 bg-indigo-950/20' : 'border-slate-800 bg-slate-950 hover:border-slate-700',
               form.errors.image ? 'border-rose-500' : ''
             ]"
@@ -99,7 +121,10 @@
           </div>
           <p v-if="form.errors.image" class="text-rose-400 text-xs">{{ form.errors.image }}</p>
         </div>
+          </div>
 
+          <!-- Columna Izquierda en Desktop (Info Básica + Atributos + Comercial) -->
+          <div class="lg:col-span-7 lg:order-1 space-y-5">
         <!-- Información básica -->
         <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-5">
           <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider">Información Básica</h2>
@@ -201,6 +226,8 @@
             <div><span class="text-white text-sm font-medium block">Mostrar Stock en Catálogo</span><span class="text-slate-500 text-xs">Si se desactiva, solo se mostrará "Disponible" o "Agotado".</span></div>
           </label>
         </div>
+          </div>
+        </div>
       </form>
 
       <!-- ═══════════════════════════════════════════════════════════ -->
@@ -214,6 +241,8 @@
           </ul>
         </div>
 
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+          <div class="lg:col-span-5 space-y-5">
         <!-- Banner informativo -->
         <div class="bg-violet-950/30 border border-violet-700/30 rounded-2xl p-4 flex gap-3 items-start">
           <svg class="w-5 h-5 text-violet-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -316,9 +345,10 @@
             </label>
           </div>
         </div>
+          </div>
 
         <!-- ─── VARIANTES ─────────────────────────────────────────── -->
-        <div class="space-y-4">
+        <div class="lg:col-span-7 space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="text-white font-bold text-base flex items-center gap-2">
               <span class="w-6 h-6 rounded-lg bg-violet-600 text-white text-xs font-bold flex items-center justify-center">{{ variants.length }}</span>
@@ -423,12 +453,13 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             Añadir otra variante
           </button>
+          </div>
         </div>
       </form>
     </main>
 
-    <!-- ── Barra inferior sticky ── -->
-    <div class="fixed bottom-0 left-0 right-0 p-4 bg-slate-950/80 backdrop-blur-xl border-t border-slate-800 z-50">
+    <!-- ── Barra inferior sticky (solo móvil/tablet) ── -->
+    <div class="fixed bottom-0 left-0 right-0 p-4 bg-slate-950/85 backdrop-blur-xl border-t border-slate-800 z-50 lg:hidden">
       <button
         type="button"
         @click="mode === 'single' ? submitSingle() : submitBulk()"

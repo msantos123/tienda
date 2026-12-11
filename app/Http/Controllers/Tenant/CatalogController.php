@@ -185,10 +185,12 @@ class CatalogController extends Controller
 
     public function show(Request $request, string $slug)
     {
-        $product = Product::with([
-            'category.attributes',
-            'attributeValues.attribute',
-        ])
+        $relations = ['category.attributes', 'attributeValues.attribute'];
+        if (Schema::hasTable('subcategories')) {
+            $relations[] = 'subcategory';
+        }
+
+        $product = Product::with($relations)
             ->where('slug', $slug)
             ->where('status', true)
             ->firstOrFail();

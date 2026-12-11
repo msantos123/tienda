@@ -19,12 +19,37 @@ class ProductController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $products = Product::with(['category', 'subcategory'])->latest()->paginate(10);
-        
+        $query = Product::with(['category', 'subcategory'])->latest();
+
+        if ($request->filled('q')) {
+            $search = trim((string) $request->q);
+            $query->where(function ($q) use ($search) {
+                $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($search) . '%'])
+                  ->orWhereRaw('LOWER(sku) LIKE ?', ['%' . strtolower($search) . '%']);
+            });
+        }
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->integer('category_id'));
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('status', true);
+            } elseif ($request->status === 'inactive') {
+                $query->where('status', false);
+            }
+        }
+
+        $products = $query->paginate(12)->withQueryString();
+        $categories = Category::orderBy('name')->get(['id', 'name']);
+
         return Inertia::render('Tenant/Products/Index', [
-            'products' => $products,
+            'products'   => $products,
+            'categories' => $categories,
+            'filters'    => $request->only(['q', 'category_id', 'status']),
         ]);
     }
 

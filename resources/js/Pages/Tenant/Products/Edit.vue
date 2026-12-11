@@ -1,17 +1,30 @@
 <template>
-  <div class="min-h-screen bg-slate-950 pb-20">
-    <!-- Navbar / Header Mobile -->
-    <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-50">
-      <div class="px-4 h-16 flex items-center justify-between">
-        <Link :href="route('tenant.products.index')" class="text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1 p-2 -ml-2">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        </Link>
-        <h1 class="text-white font-bold text-lg">Editar Producto</h1>
-        <div class="w-8"></div>
+  <div class="min-h-screen bg-slate-950 pb-24 lg:pb-12">
+    <!-- Navbar / Header -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <Link :href="route('tenant.products.index')" class="text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1 p-2 -ml-2 rounded-xl hover:bg-slate-800/60">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            <span class="hidden sm:inline text-xs font-semibold">Productos</span>
+          </Link>
+          <div class="h-4 w-px bg-slate-800 hidden sm:block"></div>
+          <h1 class="text-white font-bold text-lg truncate">Editar Producto</h1>
+        </div>
+
+        <button
+          type="button"
+          @click="submit"
+          :disabled="form.processing"
+          class="hidden lg:inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-xl shadow-lg shadow-indigo-600/25 transition disabled:opacity-50"
+        >
+          <svg v-if="form.processing" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+          <span>{{ form.processing ? 'Actualizando...' : 'Actualizar Producto' }}</span>
+        </button>
       </div>
     </header>
 
-    <main class="p-4 max-w-lg mx-auto">
+    <main class="p-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
       <div v-if="$page.props.flash?.success" class="mb-6 p-4 bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 rounded-2xl flex items-center gap-3 text-sm">
         <svg class="w-6 h-6 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         {{ $page.props.flash.success }}
@@ -24,11 +37,12 @@
         </ul>
       </div>
 
-      <form @submit.prevent="submit" class="space-y-6">
-        
-        <!-- Bloque Principal -->
-        <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-5">
-          <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider mb-2">Información Básica</h2>
+      <form @submit.prevent="submit" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Columna Izquierda: Info Básica + Atributos -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- Bloque Principal -->
+          <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-5">
+            <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider mb-2">Información Básica</h2>
           
           <!-- Nombre -->
           <div>
@@ -122,29 +136,6 @@
             >
             <p v-if="form.errors.video_url" class="text-rose-400 text-xs mt-2">{{ form.errors.video_url }}</p>
           </div>
-
-          <!-- Imagen del Producto -->
-          <div class="mt-4 border-t border-slate-800 pt-5">
-            <label class="block text-slate-300 text-sm font-semibold mb-2">Imagen Principal (Max: 2MB)</label>
-            
-            <div v-if="product.images && product.images.length > 0 && !form.image" class="mb-4 relative w-32 h-32 rounded-xl overflow-hidden border border-slate-700">
-              <img :src="product.image_urls?.[0] || `/storage/${product.images[0]}`" class="w-full h-full object-cover">
-              <div class="absolute inset-0 bg-slate-900/50 flex items-center justify-center opacity-0 hover:opacity-100 transition">
-                <span class="text-white text-xs font-bold">Imagen Actual</span>
-              </div>
-            </div>
-
-            <div class="relative">
-              <input 
-                type="file" 
-                @input="form.image = $event.target.files[0]"
-                accept="image/*"
-                class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-slate-400 text-base focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-500/20 file:text-indigo-400 hover:file:bg-indigo-500/30"
-                :class="{'border-rose-500': form.errors.image}"
-              >
-            </div>
-            <p v-if="form.errors.image" class="text-rose-400 text-xs mt-2">{{ form.errors.image }}</p>
-          </div>
         </div>
 
         <!-- Bloque Atributos Dinámicos -->
@@ -214,10 +205,33 @@
             <p v-if="form.errors[`attributes.${attr.id}`]" class="text-rose-400 text-xs mt-2">{{ form.errors[`attributes.${attr.id}`] }}</p>
           </div>
         </div>
+        </div>
 
-        <!-- Bloque Inventario y Precio -->
-        <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-5">
-          <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider mb-2">Comercial</h2>
+        <!-- Columna Derecha: Imagen + Bloque Inventario y Precio -->
+        <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+          <!-- Imagen del Producto -->
+          <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-4">
+            <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider">Imagen Principal</h2>
+            <div v-if="product.images && product.images.length > 0 && !form.image" class="relative w-full h-48 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
+              <img :src="product.image_urls?.[0] || `/storage/${product.images[0]}`" class="w-full h-full object-contain">
+            </div>
+            <input 
+              type="file" 
+              @input="form.image = $event.target.files[0]"
+              accept="image/*"
+              class="block w-full text-sm text-slate-400
+                file:mr-4 file:py-2.5 file:px-4
+                file:rounded-xl file:border-0
+                file:text-sm file:font-semibold
+                file:bg-indigo-600/20 file:text-indigo-400
+                hover:file:bg-indigo-600/30 cursor-pointer"
+            />
+            <p v-if="form.errors.image" class="text-rose-400 text-xs">{{ form.errors.image }}</p>
+          </div>
+
+          <!-- Bloque Inventario y Precio -->
+          <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-5">
+            <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider mb-2">Comercial</h2>
           
           <div class="grid grid-cols-2 gap-4">
             <div>
@@ -299,9 +313,10 @@
             </div>
           </label>
         </div>
+        </div>
 
-        <!-- Sticky Bottom Bar -->
-        <div class="fixed bottom-0 left-0 right-0 p-4 bg-slate-950/80 backdrop-blur-xl border-t border-slate-800 z-50">
+        <!-- Sticky Bottom Bar (solo móvil/tablet) -->
+        <div class="fixed bottom-0 left-0 right-0 p-4 bg-slate-950/85 backdrop-blur-xl border-t border-slate-800 z-50 lg:hidden">
           <button 
             type="submit" 
             :disabled="form.processing"

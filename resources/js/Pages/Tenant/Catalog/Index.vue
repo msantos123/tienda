@@ -14,18 +14,18 @@
 
     <!-- ── HEADER ── -->
     <header class="sticky top-0 z-50 bg-slate-900/95 backdrop-blur-xl border-b border-slate-800/60">
-      <div class="max-w-5xl mx-auto px-4">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         <!-- Fila 1: Logo + Carrito + Filtros -->
-        <div class="h-14 flex items-center gap-3">
-          <div class="flex-1 flex items-center gap-2">
-            <div v-if="$page.props.tenant?.logo" class="w-8 h-8 rounded-lg overflow-hidden shrink-0 shadow-md">
+        <div class="h-14 sm:h-16 flex items-center gap-3">
+          <div class="flex-1 flex items-center gap-2.5 min-w-0">
+            <div v-if="$page.props.tenant?.logo" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shrink-0 shadow-md">
               <img :src="$page.props.tenant.logo" class="w-full h-full object-cover" />
             </div>
-            <div v-else class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0">
+            <div v-else class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0">
               <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
             </div>
-            <span class="font-bold text-white text-base truncate max-w-[150px] sm:max-w-xs flex flex-col leading-tight">
+            <span class="font-bold text-white text-base sm:text-lg truncate max-w-[160px] sm:max-w-xs flex flex-col leading-tight">
               {{ $page.props.tenant?.name || 'Catálogo' }}
               <span v-if="props.catalogVisits !== undefined" class="text-[10px] font-normal text-slate-400 mt-0.5 flex items-center gap-1">
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -35,9 +35,9 @@
           </div>
 
           <!-- Buscador solo en desktop -->
-          <div class="hidden md:flex flex-1 max-w-xs relative">
-            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/></svg>
-            <input v-model="searchInput" @input="debouncedSearch" type="text" placeholder="Buscar producto..." class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"/>
+          <div class="hidden md:flex flex-1 max-w-md relative">
+            <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/></svg>
+            <input v-model="searchInput" @input="debouncedSearch" type="text" placeholder="Buscar producto o SKU..." class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"/>
           </div>
 
           <div class="flex items-center gap-2">
@@ -140,16 +140,51 @@
     </Transition>
 
     <!-- ── LAYOUT PRINCIPAL ── -->
-    <div class="max-w-5xl mx-auto px-4 pt-4">
-      <div class="flex gap-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+      <div class="flex gap-6 lg:gap-8">
 
         <!-- Sidebar filtros desktop -->
-        <aside class="hidden md:block w-60 shrink-0">
-          <div class="bg-slate-900/50 border border-slate-800/60 rounded-2xl p-5 sticky top-[144px] space-y-6">
+        <aside class="hidden md:block w-64 shrink-0">
+          <div class="bg-slate-900/50 border border-slate-800/60 rounded-2xl p-5 sticky top-[152px] space-y-6">
             <div class="flex items-center justify-between">
               <h3 class="text-white font-semibold text-sm">Filtros</h3>
               <button v-if="activeFiltersCount > 0" @click="clearFilters" class="text-xs text-indigo-400 hover:text-indigo-300 transition">Limpiar todo</button>
             </div>
+
+            <!-- Categorías en sidebar (desktop) -->
+            <div v-if="categories.length > 0">
+              <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">Categorías</p>
+              <div class="space-y-1 max-h-56 overflow-y-auto pr-1">
+                <button
+                  @click="selectCategory('')"
+                  :class="['w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold transition', !localFilters.category ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60']"
+                >Todas</button>
+                <button
+                  v-for="cat in categories"
+                  :key="`side-${cat.id}`"
+                  @click="selectCategory(cat.slug)"
+                  :class="['w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold transition truncate', localFilters.category === cat.slug ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60']"
+                >{{ cat.name }}</button>
+              </div>
+            </div>
+
+            <!-- Subcategorías en sidebar (desktop) -->
+            <div v-if="visibleSubcategories.length > 0">
+              <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">Subcategorías</p>
+              <div class="space-y-1 max-h-48 overflow-y-auto pr-1">
+                <button
+                  @click="selectSubcategory('')"
+                  :class="['w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold transition', !localFilters.subcategory ? 'bg-cyan-600/20 text-cyan-300 border border-cyan-500/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60']"
+                >Todas</button>
+                <button
+                  v-for="sub in visibleSubcategories"
+                  :key="`sidesub-${sub.id}`"
+                  @click="selectSubcategory(sub.slug)"
+                  :class="['w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold transition truncate', localFilters.subcategory === sub.slug ? 'bg-cyan-600/20 text-cyan-300 border border-cyan-500/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60']"
+                >{{ sub.name }}</button>
+              </div>
+            </div>
+
             <div>
               <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Precio (Bs.)</p>
               <div class="flex items-center gap-2">
@@ -191,7 +226,7 @@
           </div>
 
           <!-- ── SKELETON LOADER (mientras navega Inertia) ── -->
-          <div v-if="isNavigating" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          <div v-if="isNavigating" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
             <div v-for="i in 6" :key="i" class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden animate-pulse">
               <div class="aspect-square bg-slate-800"></div>
               <div class="p-3 space-y-2">
@@ -203,8 +238,8 @@
             </div>
           </div>
 
-          <!-- ── GRID DE PRODUCTOS ── -->
-          <div v-else-if="allProducts.length > 0" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+          <!-- ── GRID DE PRODUCTOS (2 cols móvil, 3 cols tablet/laptop, 4 cols desktop) ── -->
+          <div v-else-if="allProducts.length > 0" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
             <div
               v-for="product in allProducts"
               :key="product.id"
@@ -323,7 +358,7 @@
         v-if="adminPhone && !isCartOpen"
         :href="`https://wa.me/${adminPhone.replace(/\D/g, '')}?text=${encodeURIComponent('Hola! Me gustaría obtener más información sobre sus productos.')}`"
         target="_blank"
-        class="fixed bottom-6 left-4 z-30 w-14 h-14 bg-emerald-600 hover:bg-emerald-500 rounded-full flex items-center justify-center shadow-xl shadow-emerald-900/50 transition-all hover:scale-110 active:scale-95"
+        class="fixed bottom-6 right-4 sm:right-6 z-30 w-14 h-14 bg-emerald-600 hover:bg-emerald-500 rounded-full flex items-center justify-center shadow-xl shadow-emerald-900/50 transition-all hover:scale-110 active:scale-95"
         title="Escribir por WhatsApp"
       >
         <svg class="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 24 24">
