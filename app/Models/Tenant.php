@@ -20,4 +20,24 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'updated_at',
         ];
     }
+
+    /**
+     * Obtiene el número de WhatsApp oficial de la tienda desde la configuración del tenant,
+     * con respaldo automático al teléfono de algún usuario si aún no fue configurado en Empresa.
+     */
+    public function resolveWhatsappPhone(): ?string
+    {
+        if (!empty($this->whatsapp_phone)) {
+            return (string) $this->whatsapp_phone;
+        }
+
+        if (tenancy()->initialized) {
+            return User::whereNotNull('phone')
+                ->where('phone', '!=', '')
+                ->orderBy('id')
+                ->value('phone');
+        }
+
+        return null;
+    }
 }

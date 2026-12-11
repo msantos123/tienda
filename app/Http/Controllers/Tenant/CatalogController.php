@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\User;
+use App\Support\AnalyticsTracker;
+use App\Support\VideoUrlNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -16,15 +18,19 @@ class CatalogController extends Controller
 {
     public function index(Request $request)
     {
-        $this->resolveVisitorHash($request);
+        $isBot = AnalyticsTracker::isBot($request);
+        if (!$isBot) {
+            $this->resolveVisitorHash($request);
 
-        // Registrar visita general al catálogo (1 por sesión por tenant)
-        $visitSessionKey = 'visited_catalog_' . tenant('id');
-        if (!session()->has($visitSessionKey)) {
-            $tenant = tenant();
-            $visits = $tenant->catalog_visits ?? 0;
-            $tenant->update(['catalog_visits' => $visits + 1]);
-            session()->put($visitSessionKey, true);
+            // Registrar visita humana al catálogo (1 por día por sesión/tenant)
+            $visitSessionKey = 'visited_catalog_' . tenant('id') . '_' . now()->toDateString();
+            if (!session()->has($visitSessionKey)) {
+                $tenant = tenant();
+                $visits = $tenant->catalog_visits ?? 0;
+                $tenant->update(['catalog_visits' => $visits + 1]);
+                AnalyticsTracker::record('catalog_visit', 0, 1);
+                session()->put($visitSessionKey, true);
+            }
         }
         $catalogVisits = tenant('catalog_visits') ?? 0;
 
@@ -79,8 +85,8 @@ class CatalogController extends Controller
             'max' => (float) Product::where('status', true)->max('price') ?? 9999,
         ];
 
-        // Obtener número de WhatsApp del primer usuario del tenant (administrador)
-        $adminPhone = User::first()?->phone;
+        // Obtener número de WhatsApp oficial del tenant
+        $adminPhone = tenant()->resolveWhatsappPhone();
 
         $companyName = tenant('company_name') ?: ucfirst((string) tenant('id'));
         $selectedCategoryName = $request->filled('category')
@@ -139,16 +145,30 @@ class CatalogController extends Controller
             ->where('status', true)
             ->firstOrFail();
 
-        $this->resolveVisitorHash($request);
-
-        // Registrar visualización del producto (1 por sesión por tenant)
-        $viewedSessionKey = 'viewed_product_' . tenant('id') . '_' . $product->id;
-        if (!session()->has($viewedSessionKey)) {
-            $product->increment('views');
-            session()->put($viewedSessionKey, true);
+        $isBot = AnalyticsTracker::isBot($request);
+        if (!$isBot) {
+            $this->resolveVisitorHash($request);
         }
 
-        $adminPhone = User::first()?->phone;
+        // Si el producto tenía guardado un enlace corto de TikTok (ej. vm.tiktok.com), intentar normalizarlo al vuelo
+        if (VideoUrlNormalizer::isUnresolvedShortTiktok($product->video_url)) {
+            $resolvedVideoUrl = VideoUrlNormalizer::normalize($product->video_url);
+            if ($resolvedVideoUrl && $resolvedVideoUrl !== $product->video_url) {
+                $product->update(['video_url' => $resolvedVideoUrl]);
+            }
+        }
+
+        // Registrar visualización humana del producto (1 por día por sesión/tenant, ignorando bots/previews)
+        if (!$isBot) {
+            $viewedSessionKey = 'viewed_product_' . tenant('id') . '_' . $product->id . '_' . now()->toDateString();
+            if (!session()->has($viewedSessionKey)) {
+                $product->increment('views');
+                AnalyticsTracker::record('product_view', (int) $product->id, 1);
+                session()->put($viewedSessionKey, true);
+            }
+        }
+
+        $adminPhone = tenant()->resolveWhatsappPhone();
 
         // Atributos interactivos para el comprador (select, textarea) de la categoría del producto
         $buyerAttributes = collect();
@@ -292,6 +312,7 @@ class CatalogController extends Controller
 
                 if ($allowedByIp) {
                     $product->increment('likes');
+                    AnalyticsTracker::record('like', $pid, 1);
                     $sessionLikes[$pid] = true;
                     $liked = true;
 
@@ -311,6 +332,7 @@ class CatalogController extends Controller
             } elseif ($action === 'unlike' && $alreadyLiked) {
                 if ($product->likes > 0) {
                     $product->decrement('likes');
+                    AnalyticsTracker::decrement('like', $pid, 1);
                 }
                 unset($sessionLikes[$pid]);
                 $liked = false;
@@ -335,6 +357,54 @@ class CatalogController extends Controller
         session([$sessionKey => $sessionLikes]);
 
         return response()->json($result);
+    }
+
+    /**
+     * Registra cuando un visitante reproduce/abre el video o enlace audiovisual del producto (1 vez cada 24h por visitante).
+     */
+    public function recordVideoClick(Request $request, $id)
+    {
+        $product = Product::where('status', true)->findOrFail($id);
+
+        if (!Schema::hasColumn('products', 'video_clicks')) {
+            return response()->json(['video_clicks' => 0]);
+        }
+
+        if (AnalyticsTracker::isBot($request)) {
+            return response()->json(['video_clicks' => (int) $product->video_clicks]);
+        }
+
+        $tenantId = (string) tenant('id');
+        $visitorHash = $this->resolveVisitorHash($request);
+        $sessionKey = "video_clicked_{$tenantId}_{$product->id}_" . now()->toDateString();
+        $now = now()->getTimestamp();
+        $hasCacheTable = Schema::hasTable('cache');
+        $cacheKey = "prod_vclick:{$product->id}:{$visitorHash}";
+
+        $alreadyCounted = session()->has($sessionKey) || (
+            $hasCacheTable && DB::table('cache')
+                ->where('key', $cacheKey)
+                ->where('expiration', '>', $now)
+                ->exists()
+        );
+
+        if (!$alreadyCounted) {
+            $product->increment('video_clicks');
+            AnalyticsTracker::record('video_click', (int) $product->id, 1);
+            session()->put($sessionKey, true);
+
+            if ($hasCacheTable) {
+                DB::table('cache')->upsert(
+                    [['key' => $cacheKey, 'value' => '1', 'expiration' => $now + 86400]],
+                    ['key'],
+                    ['value', 'expiration']
+                );
+            }
+        }
+
+        return response()->json([
+            'video_clicks' => (int) $product->fresh()->video_clicks,
+        ]);
     }
 
     private function resolveVisitorHash(Request $request): string

@@ -38,6 +38,7 @@ class HandleInertiaRequests extends Middleware
                 'id' => tenant('id'),
                 'name' => tenant('company_name'),
                 'logo' => tenant('company_logo') ? \Illuminate\Support\Facades\Storage::url(tenant('company_logo')) : null,
+                'whatsapp_phone' => tenant()->resolveWhatsappPhone(),
             ] : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

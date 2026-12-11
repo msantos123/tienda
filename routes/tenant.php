@@ -36,39 +36,13 @@ Route::middleware([
     Route::get('/catalogo', [\App\Http\Controllers\Tenant\CatalogController::class, 'index'])->name('tenant.catalog.index');
     Route::get('/catalogo/{slug}', [\App\Http\Controllers\Tenant\CatalogController::class, 'show'])->name('tenant.catalog.show');
     Route::post('/catalogo/producto/{id}/toggle-like', [\App\Http\Controllers\Tenant\CatalogController::class, 'toggleLike'])->name('tenant.catalog.toggle-like');
+    Route::post('/catalogo/producto/{id}/video-click', [\App\Http\Controllers\Tenant\CatalogController::class, 'recordVideoClick'])->name('tenant.catalog.video-click');
     Route::post('/orders/store-cart', [\App\Http\Controllers\Tenant\OrderController::class, 'storeCartPublic'])->name('tenant.orders.store-cart-public');
 
 
     // Dashboard del tenant (protegido por auth)
     Route::middleware('auth')->group(function () {
-        Route::get('/dashboard', function () {
-            // Intentar contar orders, si la tabla no existe (ej. falta migración) devolver 0
-            $activeLeadsCount = 0;
-            try {
-                $activeLeadsCount = \App\Models\Order::where('current_status', 'pendiente')->count();
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('No se pudo contar Orders en Dashboard: ' . $e->getMessage());
-            }
-
-            // Top 10 productos
-            $topViewed = \App\Models\Product::orderByDesc('views')->take(10)->get(['id', 'name', 'views']);
-            $topLiked = \App\Models\Product::orderByDesc('likes')->take(10)->get(['id', 'name', 'likes']);
-            $topSold = \App\Models\Product::orderByDesc('sales_count')->take(10)->get(['id', 'name', 'sales_count']);
-            $topWhatsapp = \Illuminate\Support\Facades\Schema::hasColumn('products', 'whatsapp_clicks')
-                ? \App\Models\Product::orderByDesc('whatsapp_clicks')->take(10)->get(['id', 'name', 'whatsapp_clicks'])
-                : collect();
-
-            return inertia('Tenant/Dashboard', [
-                'user' => auth()->user(),
-                'tenantId' => tenant('id'),
-                'productsCount' => \App\Models\Product::count(),
-                'activeLeadsCount' => $activeLeadsCount,
-                'topViewed' => $topViewed,
-                'topLiked' => $topLiked,
-                'topSold' => $topSold,
-                'topWhatsapp' => $topWhatsapp,
-            ]);
-        })->name('tenant.dashboard');
+        Route::get('/dashboard', [\App\Http\Controllers\Tenant\DashboardController::class, 'index'])->name('tenant.dashboard');
 
         // Pedidos y Ventas
         Route::get('/orders', [\App\Http\Controllers\Tenant\OrderController::class, 'index'])->name('tenant.orders.index');

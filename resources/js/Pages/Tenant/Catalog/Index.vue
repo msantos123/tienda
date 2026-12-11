@@ -206,6 +206,10 @@
                   <span class="px-3 py-1 bg-slate-900/90 text-rose-400 text-xs font-bold rounded-full border border-rose-900">Agotado</span>
                 </div>
                 <div v-if="product.sale_price && product.show_price" class="absolute top-2 left-2 px-2 py-0.5 bg-rose-500 text-white text-[10px] font-bold rounded-full shadow">OFERTA</div>
+                <div v-if="product.video_url" class="absolute bottom-2 left-2 px-2 py-0.5 bg-black/65 backdrop-blur-sm border border-pink-500/40 text-pink-300 text-[10px] font-bold rounded-full flex items-center gap-1 shadow">
+                  <svg class="w-2.5 h-2.5 text-pink-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                  Video
+                </div>
                 
                 <!-- Insignias de Vistas y Me gusta -->
                 <div class="absolute top-2 right-2 flex flex-col gap-1.5 items-end">

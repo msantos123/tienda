@@ -59,8 +59,9 @@
               />
               
               <!-- YouTube Embed -->
-              <div v-else-if="item.type === 'video' && item.videoType === 'youtube'" class="w-full h-full">
+              <div v-else-if="item.type === 'video' && item.videoType === 'youtube' && item.youtubeId" class="w-full h-full relative">
                 <iframe 
+                  :key="`yt-${item.youtubeId}`"
                   :src="`https://www.youtube.com/embed/${item.youtubeId}`" 
                   title="YouTube video player" 
                   frameborder="0" 
@@ -70,18 +71,51 @@
                 ></iframe>
               </div>
 
-              <!-- TikTok Embed (Script Oficial) -->
-              <div v-else-if="item.type === 'video' && item.videoType === 'tiktok'" class="w-full h-full bg-black overflow-y-auto overflow-x-hidden flex items-center justify-center">
-                <blockquote class="tiktok-embed" :cite="item.url" :data-video-id="item.tiktokId" style="max-width: 605px; min-width: 325px; height: 100%;">
-                  <section>
-                    <a target="_blank" title="Ver en TikTok" :href="item.url" class="text-indigo-400 text-sm hover:underline p-4 block text-center">Ver Video en TikTok</a>
-                  </section>
-                </blockquote>
+              <!-- TikTok Embed (Player iframe oficial compatible con SPA + botón externo) -->
+              <div v-else-if="item.type === 'video' && item.videoType === 'tiktok' && item.tiktokId" class="w-full h-full bg-black relative flex items-center justify-center">
+                <iframe
+                  :key="`tt-${item.tiktokId}`"
+                  :src="`https://www.tiktok.com/player/v1/${item.tiktokId}?rel=0`"
+                  title="Video de TikTok"
+                  frameborder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowfullscreen
+                  class="w-full h-full"
+                ></iframe>
+                <a
+                  :href="item.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @click="trackVideoClick"
+                  class="absolute bottom-10 right-3 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md text-white text-xs font-bold rounded-full border border-slate-700/70 shadow-lg transition"
+                >
+                  <svg class="w-3.5 h-3.5 text-pink-400" fill="currentColor" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005 20.1a6.34 6.34 0 0010.86-4.43v-7a8.16 8.16 0 004.77 1.52v-3.4a4.85 4.85 0 01-1-.1z"/></svg>
+                  Abrir en TikTok
+                </a>
+              </div>
+
+              <!-- Tarjeta de respaldo para TikTok (ej. link corto no resuelto o carrusel) -->
+              <div v-else-if="item.type === 'video' && item.videoType === 'tiktok'" class="w-full h-full bg-gradient-to-br from-slate-950 via-slate-900 to-pink-950/40 flex flex-col items-center justify-center p-6 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-black/80 border border-pink-500/40 flex items-center justify-center mb-4 shadow-xl shadow-pink-500/10">
+                  <svg class="w-8 h-8 text-pink-400" fill="currentColor" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005 20.1a6.34 6.34 0 0010.86-4.43v-7a8.16 8.16 0 004.77 1.52v-3.4a4.85 4.85 0 01-1-.1z"/></svg>
+                </div>
+                <p class="text-white font-bold text-base mb-1">Video demostrativo en TikTok</p>
+                <p class="text-slate-400 text-xs mb-5 max-w-xs">Mira cómo luce {{ product.name }} en acción directamente en TikTok.</p>
+                <a
+                  :href="item.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @click="trackVideoClick"
+                  class="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-pink-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white rounded-2xl transition text-sm font-extrabold shadow-lg shadow-pink-900/30 active:scale-95"
+                >
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                  Ver video en TikTok
+                </a>
               </div>
 
               <!-- Video genérico -->
               <div v-else-if="item.type === 'video'" class="w-full h-full flex items-center justify-center bg-slate-800">
-                <a :href="item.url" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition text-sm font-semibold">
+                <a :href="item.url" target="_blank" rel="noopener noreferrer" @click="trackVideoClick" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-300 rounded-lg transition text-sm font-semibold">
                   <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                   Ver Video Externo
                 </a>
@@ -204,6 +238,68 @@
         </div>
 
 
+
+        <!-- Botón rápido de Video y Redes Sociales del producto -->
+        <div v-if="videoSlideIndex !== -1 || hasSocialLinks" class="flex flex-wrap items-center gap-2">
+          <button
+            v-if="videoSlideIndex !== -1 && mediaItems.length > 1"
+            type="button"
+            @click="toggleVideoSlide"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition active:scale-95"
+            :class="activeMedia === videoSlideIndex
+              ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300'
+              : 'bg-pink-500/15 hover:bg-pink-500/25 border-pink-500/40 text-pink-300'"
+          >
+            <svg v-if="activeMedia !== videoSlideIndex" class="w-4 h-4 text-pink-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg v-else class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>{{ activeMedia === videoSlideIndex ? 'Volver a fotos' : (videoType === 'tiktok' ? 'Ver video de TikTok' : 'Ver video del producto') }}</span>
+          </button>
+
+          <a
+            v-if="product.video_url && videoType === 'tiktok'"
+            :href="product.video_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click="trackVideoClick"
+            class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-pink-400 rounded-xl text-xs font-semibold transition"
+          >
+            <svg class="w-3.5 h-3.5 text-pink-400" fill="currentColor" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005 20.1a6.34 6.34 0 0010.86-4.43v-7a8.16 8.16 0 004.77 1.52v-3.4a4.85 4.85 0 01-1-.1z"/></svg>
+            TikTok
+          </a>
+
+          <a
+            v-if="product.instagram_url"
+            :href="product.instagram_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click="trackVideoClick"
+            class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-fuchsia-400 rounded-xl text-xs font-semibold transition"
+          >
+            Instagram
+          </a>
+
+          <a
+            v-if="product.facebook_url"
+            :href="product.facebook_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click="trackVideoClick"
+            class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-blue-400 rounded-xl text-xs font-semibold transition"
+          >
+            Facebook
+          </a>
+
+          <a
+            v-if="product.youtube_url"
+            :href="product.youtube_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click="trackVideoClick"
+            class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-red-400 rounded-xl text-xs font-semibold transition"
+          >
+            YouTube
+          </a>
+        </div>
 
         <!-- Descripción -->
         <div v-if="product.description" class="bg-slate-900/50 border border-slate-800/60 rounded-2xl p-4">
@@ -342,7 +438,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import axios from 'axios'
 import CartDrawer from '../../../Components/Tenant/CartDrawer.vue'
@@ -442,9 +538,18 @@ const youtubeId = computed(() => {
 
 const tiktokId = computed(() => {
   if (videoType.value !== 'tiktok') return null;
-  const match = props.product.video_url.match(/(?:tiktok\.com\/.*\/video\/|tiktok\.com\/v\/|vt\.tiktok\.com\/.*\/video\/|vt\.tiktok\.com\/)([0-9]+)/i);
+  const match = props.product.video_url.match(/(?:tiktok\.com\/(?:@[^/?#]+\/video|video|v|embed\/v2|player\/v1)\/|vt\.tiktok\.com\/.*\/video\/)([0-9]+)/i);
   return match ? match[1] : null;
 });
+
+const hasSocialLinks = computed(() => {
+  return Boolean(
+    props.product.instagram_url ||
+    props.product.facebook_url ||
+    props.product.youtube_url ||
+    (props.product.video_url && videoType.value === 'tiktok')
+  )
+})
 
 const mediaItems = computed(() => {
   const items = [];
@@ -472,14 +577,54 @@ const mediaItems = computed(() => {
   return items;
 });
 
+const videoSlideIndex = computed(() => {
+  return mediaItems.value.findIndex(item => item.type === 'video')
+})
+
+// ── Estado de galería y medición de clics de video ────────────────────────────
+const activeMedia           = ref(0)
+const quantity              = ref(1)
+const showAddedNotification = ref(false)
+const hasTrackedVideoClick  = ref(false)
+
+const trackVideoClick = async () => {
+  if (hasTrackedVideoClick.value || !props.product?.id) return
+  hasTrackedVideoClick.value = true
+
+  try {
+    await axios.post(route('tenant.catalog.video-click', { id: props.product.id }))
+  } catch (e) {
+    // No bloquear la experiencia del usuario si falla la analítica
+  }
+}
+
+const toggleVideoSlide = () => {
+  if (videoSlideIndex.value === -1) return
+  if (activeMedia.value === videoSlideIndex.value) {
+    activeMedia.value = 0
+  } else {
+    activeMedia.value = videoSlideIndex.value
+    trackVideoClick()
+  }
+}
+
 onMounted(() => {
   loadLikeState()
-  
-  if (videoType.value === 'tiktok') {
-    const script = document.createElement('script');
-    script.src = 'https://www.tiktok.com/embed.js';
-    script.async = true;
-    document.body.appendChild(script);
+  if (mediaItems.value[0]?.type === 'video') {
+    trackVideoClick()
+  }
+})
+
+// Sincronización SPA (Inertia): si cambia el producto sin recargar página, reiniciar galería y estado
+watch(() => props.product.id, () => {
+  activeMedia.value = 0
+  quantity.value = 1
+  buyerSelections.value = {}
+  buyerErrors.value = {}
+  hasTrackedVideoClick.value = false
+  loadLikeState()
+  if (mediaItems.value[0]?.type === 'video') {
+    trackVideoClick()
   }
 })
 
@@ -499,10 +644,11 @@ const validateBuyerSelections = () => {
   return Object.keys(errors).length === 0
 }
 
-// ── Estado de galería ─────────────────────────────────────────────────────────
-const activeMedia        = ref(0)
-const quantity           = ref(1)
-const showAddedNotification = ref(false)
+watch(activeMedia, (idx) => {
+  if (mediaItems.value[idx]?.type === 'video') {
+    trackVideoClick()
+  }
+})
 
 const nextMedia = () => {
   if (activeMedia.value < mediaItems.value.length - 1) {

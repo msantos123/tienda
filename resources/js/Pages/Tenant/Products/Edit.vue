@@ -97,7 +97,7 @@
             <input 
               v-model="form.video_url" 
               type="url" 
-              placeholder="Ej. https://www.tiktok.com/@user/video/... o https://youtu.be/..."
+              placeholder="Ej. https://vm.tiktok.com/... o https://www.tiktok.com/@user/video/... o https://youtu.be/..."
               class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-white text-base focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
               :class="{'border-rose-500': form.errors.video_url}"
             >

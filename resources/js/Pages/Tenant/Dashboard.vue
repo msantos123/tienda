@@ -36,14 +36,102 @@
     </nav>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <!-- Stats Charts -->
+      <!-- Encabezado Analítico y Filtro de Fechas -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-white">Analítica y Conversión</h1>
+          <p class="text-xs text-slate-400 mt-0.5">Métricas filtradas sin tráfico de bots ni previsualizadores</p>
+        </div>
+        <div class="inline-flex bg-slate-900 border border-slate-800 rounded-xl p-1 self-start sm:self-auto">
+          <button
+            v-for="p in periods"
+            :key="p.value"
+            @click="changePeriod(p.value)"
+            :class="[
+              'px-3.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap',
+              period === p.value
+                ? 'bg-indigo-600 text-white shadow'
+                : 'text-slate-400 hover:text-white'
+            ]"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+      </div>
+
+      <!-- KPIs de Tráfico y Tasa de Conversión -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Visitas al Catálogo</span>
+            <span class="text-indigo-400 text-sm">🌐</span>
+          </div>
+          <p class="text-3xl font-black text-white">{{ analyticsSummary.catalogVisits }}</p>
+          <p class="text-xs text-slate-500 mt-1">{{ periodLabel }} · Visitantes humanos</p>
+        </div>
+
+        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Vistas de Productos</span>
+            <span class="text-violet-400 text-sm">👁️</span>
+          </div>
+          <p class="text-3xl font-black text-white">{{ analyticsSummary.productViews }}</p>
+          <p class="text-xs text-violet-400/90 mt-1 font-medium">🎬 {{ analyticsSummary.videoClicks }} clics en videos</p>
+        </div>
+
+        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Pedidos WhatsApp</span>
+            <span class="text-teal-400 text-sm">💬</span>
+          </div>
+          <p class="text-3xl font-black text-teal-400">{{ analyticsSummary.whatsappOrders }}</p>
+          <p class="text-xs text-slate-500 mt-1">{{ analyticsSummary.whatsappUnits }} unidades consultadas</p>
+        </div>
+
+        <div class="bg-slate-900/60 border border-emerald-900/40 rounded-2xl p-5 relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Conversión</span>
+            <span class="text-emerald-400 text-sm">📈</span>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <p class="text-3xl font-black text-emerald-400">{{ analyticsSummary.whatsappConversionRate }}%</p>
+            <span class="text-xs text-slate-400">vistas → pedido</span>
+          </div>
+          <p class="text-xs text-emerald-300/80 mt-1 font-medium">
+            ✓ {{ analyticsSummary.completedOrders }} completados ({{ analyticsSummary.closeRate }}% cierre)
+          </p>
+        </div>
+      </div>
+
+      <!-- Gráfica de Tendencia Diaria -->
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 mb-6 relative overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-lg font-bold text-white">Tendencia Diaria ({{ trendSeries.labels.length }} días)</h2>
+            <p class="text-xs text-slate-400">Evolución día a día de visitas, productos vistos, intención WhatsApp y ventas</p>
+          </div>
+        </div>
+        <div class="w-full h-[260px] relative">
+          <Line v-if="hasTrendActivity" :data="trendChartData" :options="trendChartOptions" />
+          <div v-else class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 text-sm font-medium bg-slate-900/40 rounded-xl p-4 text-center">
+            <span>Las visitas y clics diarios comenzarán a graficarse automáticamente desde hoy.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Charts (Top 10) -->
       <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 mb-8 relative overflow-hidden">
-        <h2 class="text-xl font-bold text-white mb-6">Rendimiento del Catálogo (Top 10)</h2>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+          <h2 class="text-xl font-bold text-white">Rendimiento del Catálogo (Top 10 · {{ periodLabel }})</h2>
+        </div>
         
         <!-- Tabs -->
         <div class="flex gap-2 mb-6 overflow-x-auto scrollbar-hide pb-2">
           <button @click="activeChart = 'views'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap', activeChart === 'views' ? 'bg-indigo-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
             👁️ Más Vistos
+          </button>
+          <button @click="activeChart = 'video'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap', activeChart === 'video' ? 'bg-violet-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
+            🎬 Clics en Video
           </button>
           <button @click="activeChart = 'whatsapp'" :class="['px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap', activeChart === 'whatsapp' ? 'bg-teal-600 text-white shadow-lg' : 'bg-slate-800/80 text-slate-400 hover:text-white']">
             💬 Intención WhatsApp
@@ -59,8 +147,15 @@
         <!-- Chart Container -->
         <div class="w-full h-[300px] relative">
           <Bar v-if="chartData.labels.length > 0" :data="chartData" :options="chartOptions" />
-          <div v-else class="absolute inset-0 flex items-center justify-center text-slate-500 font-medium bg-slate-900/40 rounded-xl">
-            Aún no hay datos suficientes para mostrar
+          <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-500 font-medium bg-slate-900/40 rounded-xl p-4 text-center">
+            <span>Sin actividad registrada para este filtro en "{{ periodLabel }}".</span>
+            <button
+              v-if="period !== 'all'"
+              @click="changePeriod('all')"
+              class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-400 text-xs font-bold rounded-lg border border-slate-700 transition"
+            >
+              Ver Histórico Acumulado
+            </button>
           </div>
         </div>
       </div>
@@ -211,21 +306,158 @@
 import { ref, computed } from 'vue'
 import { router, Link } from '@inertiajs/vue3'
 
-import { Bar } from 'vue-chartjs'
-import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale } from 'chart.js'
+import { Bar, Line } from 'vue-chartjs'
+import {
+  Chart as ChartJS,
+  Title,
+  Tooltip,
+  Legend,
+  BarElement,
+  PointElement,
+  LineElement,
+  Filler,
+  CategoryScale,
+  LinearScale,
+} from 'chart.js'
 
-ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale)
+ChartJS.register(Title, Tooltip, Legend, BarElement, PointElement, LineElement, Filler, CategoryScale, LinearScale)
 
 const props = defineProps({
   user: Object,
   tenantId: String,
   productsCount: Number,
   activeLeadsCount: Number,
+  period: { type: String, default: '7d' },
+  analyticsSummary: {
+    type: Object,
+    default: () => ({
+      catalogVisits: 0,
+      productViews: 0,
+      videoClicks: 0,
+      whatsappOrders: 0,
+      whatsappUnits: 0,
+      completedOrders: 0,
+      soldUnits: 0,
+      whatsappConversionRate: 0,
+      closeRate: 0,
+    }),
+  },
+  trendSeries: {
+    type: Object,
+    default: () => ({
+      labels: [],
+      catalogVisits: [],
+      productViews: [],
+      whatsappClicks: [],
+      sales: [],
+      videoClicks: [],
+    }),
+  },
   topViewed: { type: Array, default: () => [] },
   topLiked: { type: Array, default: () => [] },
   topSold: { type: Array, default: () => [] },
   topWhatsapp: { type: Array, default: () => [] },
+  topVideo: { type: Array, default: () => [] },
 })
+
+const periods = [
+  { value: 'today', label: 'Hoy' },
+  { value: '7d', label: '7 días' },
+  { value: '30d', label: '30 días' },
+  { value: 'all', label: 'Histórico' },
+]
+
+const periodLabel = computed(() => {
+  return periods.find(p => p.value === props.period)?.label || '7 días'
+})
+
+const changePeriod = (newPeriod) => {
+  router.get(route('tenant.dashboard'), { period: newPeriod }, {
+    preserveScroll: true,
+    preserveState: true,
+    replace: true,
+  })
+}
+
+const hasTrendActivity = computed(() => {
+  const s = props.trendSeries
+  return [...(s.catalogVisits || []), ...(s.productViews || []), ...(s.whatsappClicks || []), ...(s.sales || [])]
+    .some(v => Number(v) > 0)
+})
+
+const trendChartData = computed(() => ({
+  labels: props.trendSeries.labels || [],
+  datasets: [
+    {
+      label: 'Vistas Productos',
+      data: props.trendSeries.productViews || [],
+      borderColor: '#6366f1',
+      backgroundColor: 'rgba(99, 102, 241, 0.15)',
+      fill: true,
+      tension: 0.35,
+      pointRadius: 3,
+    },
+    {
+      label: 'Visitas Catálogo',
+      data: props.trendSeries.catalogVisits || [],
+      borderColor: '#a855f7',
+      backgroundColor: 'rgba(168, 85, 247, 0.08)',
+      fill: false,
+      tension: 0.35,
+      pointRadius: 3,
+    },
+    {
+      label: 'Intención WhatsApp',
+      data: props.trendSeries.whatsappClicks || [],
+      borderColor: '#14b8a6',
+      backgroundColor: 'rgba(20, 184, 166, 0.1)',
+      fill: false,
+      tension: 0.35,
+      pointRadius: 3,
+    },
+    {
+      label: 'Unidades Vendidas',
+      data: props.trendSeries.sales || [],
+      borderColor: '#10b981',
+      backgroundColor: 'rgba(16, 185, 129, 0.1)',
+      fill: false,
+      tension: 0.35,
+      pointRadius: 3,
+    },
+  ],
+}))
+
+const trendChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: {
+      display: true,
+      labels: { color: '#cbd5e1', boxWidth: 12, usePointStyle: true, font: { size: 11 } },
+    },
+    tooltip: {
+      backgroundColor: 'rgba(15, 23, 42, 0.95)',
+      titleColor: '#fff',
+      bodyColor: '#cbd5e1',
+      borderColor: 'rgba(51, 65, 85, 0.8)',
+      borderWidth: 1,
+      padding: 10,
+      cornerRadius: 8,
+    },
+  },
+  scales: {
+    y: {
+      beginAtZero: true,
+      grid: { color: 'rgba(51, 65, 85, 0.3)' },
+      ticks: { color: '#94a3b8', precision: 0 },
+    },
+    x: {
+      grid: { display: false },
+      ticks: { color: '#94a3b8', maxTicksLimit: 10 },
+    },
+  },
+}
 
 const activeChart = ref('views')
 
@@ -275,6 +507,10 @@ const chartData = computed(() => {
     list = props.topViewed
     labelAttr = 'views'
     bgColors = 'rgba(79, 70, 229, 0.8)' // indigo-600
+  } else if (activeChart.value === 'video') {
+    list = props.topVideo
+    labelAttr = 'video_clicks'
+    bgColors = 'rgba(124, 58, 237, 0.8)' // violet-600
   } else if (activeChart.value === 'whatsapp') {
     list = props.topWhatsapp
     labelAttr = 'whatsapp_clicks'
@@ -294,6 +530,7 @@ const chartData = computed(() => {
 
   const datasetLabels = {
     views: 'Vistas',
+    video: 'Clics / Reproducciones de video',
     whatsapp: 'Intención WhatsApp (unidades)',
     sales: 'Unidades vendidas',
     likes: 'Me gusta',

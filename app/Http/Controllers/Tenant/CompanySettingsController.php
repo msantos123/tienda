@@ -16,8 +16,7 @@ class CompanySettingsController extends Controller
     public function edit(): Response
     {
         return Inertia::render('Tenant/Settings/Company', [
-            // The tenant info is already shared via HandleInertiaRequests middleware
-            // but we can pass it explicitly or just rely on $page.props.tenant
+            'whatsappPhone' => tenant()->resolveWhatsappPhone() ?? '',
         ]);
     }
 
@@ -27,28 +26,30 @@ class CompanySettingsController extends Controller
     public function update(Request $request)
     {
         $validated = $request->validate([
-            'company_name' => ['required', 'string', 'max:255'],
-            'company_logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Max 2MB
+            'company_name'   => ['required', 'string', 'max:255'],
+            'whatsapp_phone' => ['nullable', 'string', 'max:30'],
+            'company_logo'   => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Max 2MB
         ]);
 
         $tenant = tenant();
 
-        // Update company name
+        // Update company name & official WhatsApp phone
         $tenant->company_name = $validated['company_name'];
+        $tenant->whatsapp_phone = !empty($validated['whatsapp_phone'])
+            ? trim($validated['whatsapp_phone'])
+            : null;
 
         // Handle image upload
         if ($request->hasFile('company_logo')) {
-            // Delete old logo if it exists
             if ($tenant->company_logo) {
                 Storage::delete($tenant->company_logo);
             }
-            
+
             $path = $request->file('company_logo')->storePublicly('logos');
-            // Setting a non-custom column directly goes into the JSON 'data' column
             $tenant->company_logo = $path;
         }
 
-        // We use save() to persist changes to the tenants table (central DB)
+        // Persist changes to the tenants table (central DB)
         $tenant->save();
 
         return redirect()->route('tenant.settings.company.edit')->with('success', 'Ajustes de empresa guardados exitosamente.');

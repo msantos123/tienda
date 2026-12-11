@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\StoreProductRequest;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\VideoUrlNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,8 @@ class ProductController extends Controller
     {
         $validated = $request->validated();
 
+        $normalizedVideoUrl = VideoUrlNormalizer::normalize($validated['video_url'] ?? null);
+
         DB::beginTransaction();
         try {
             // Handle image upload
@@ -69,7 +72,7 @@ class ProductController extends Controller
                 'stock'       => $validated['stock'],
                 'show_stock'  => $validated['show_stock'],
                 'status'      => $validated['status'],
-                'video_url'   => $validated['video_url'] ?? null,
+                'video_url'   => $normalizedVideoUrl,
                 'facebook_url'=> $validated['facebook_url'] ?? null,
                 'youtube_url' => $validated['youtube_url'] ?? null,
                 'instagram_url'=> $validated['instagram_url'] ?? null,
@@ -113,6 +116,7 @@ class ProductController extends Controller
             // Campos compartidos
             'category_id'        => ['required', 'exists:categories,id'],
             'description'        => ['nullable', 'string'],
+            'video_url'          => ['nullable', 'string', 'url', 'max:500'],
             'price'              => ['required', 'numeric', 'min:0'],
             'sale_price'         => ['nullable', 'numeric', 'min:0'],
             'show_price'         => ['required', 'boolean'],
@@ -140,6 +144,7 @@ class ProductController extends Controller
         $sharedData = [
             'category_id' => $request->category_id,
             'description' => $request->description,
+            'video_url'   => VideoUrlNormalizer::normalize($request->video_url),
             'price'       => $request->price,
             'sale_price'  => $request->sale_price,
             'show_price'  => filter_var($request->show_price, FILTER_VALIDATE_BOOLEAN),
@@ -220,6 +225,8 @@ class ProductController extends Controller
     {
         $validated = $request->validated();
 
+        $normalizedVideoUrl = VideoUrlNormalizer::normalize($validated['video_url'] ?? null);
+
         DB::beginTransaction();
         try {
             // Handle image upload
@@ -246,7 +253,7 @@ class ProductController extends Controller
                 'stock'       => $validated['stock'],
                 'show_stock'  => $validated['show_stock'],
                 'status'      => $validated['status'],
-                'video_url'   => $validated['video_url'] ?? null,
+                'video_url'   => $normalizedVideoUrl,
                 'facebook_url'=> $validated['facebook_url'] ?? null,
                 'youtube_url' => $validated['youtube_url'] ?? null,
                 'instagram_url'=> $validated['instagram_url'] ?? null,

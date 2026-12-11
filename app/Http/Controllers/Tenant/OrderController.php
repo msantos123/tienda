@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
-use App\Models\User;
+use App\Support\AnalyticsTracker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -131,9 +131,11 @@ class OrderController extends Controller
 
                     $product->decrement('stock', $qty);
                     $product->increment('sales_count', $qty);
+                    AnalyticsTracker::record('sale', (int) $product->id, $qty);
                 }
 
                 $order->update(['total_amount' => $total]);
+                AnalyticsTracker::record('order_completed', 0, 1);
             });
         } catch (\RuntimeException $e) {
             return redirect()->back()->with('error', $e->getMessage());
@@ -194,7 +196,9 @@ class OrderController extends Controller
                         $product = $products->get($pid);
                         $product->decrement('stock', $requiredQty);
                         $product->increment('sales_count', $requiredQty);
+                        AnalyticsTracker::record('sale', $pid, $requiredQty);
                     }
+                    AnalyticsTracker::record('order_completed', 0, 1);
                 }
 
                 // Transición saliendo de 'completado' -> devolver stock y restar venta
@@ -205,8 +209,10 @@ class OrderController extends Controller
                             $product->increment('stock', $qty);
                             $newSalesCount = max(0, (int) $product->sales_count - $qty);
                             $product->update(['sales_count' => $newSalesCount]);
+                            AnalyticsTracker::decrement('sale', $pid, $qty, $lockedOrder->updated_at);
                         }
                     }
+                    AnalyticsTracker::decrement('order_completed', 0, 1, $lockedOrder->updated_at);
                 }
 
                 $lockedOrder->update(['current_status' => $newStatus]);
@@ -248,8 +254,10 @@ class OrderController extends Controller
                             $product->update([
                                 'sales_count' => max(0, (int) $product->sales_count - $qty),
                             ]);
+                            AnalyticsTracker::decrement('sale', $pid, $qty, $lockedOrder->updated_at);
                         }
                     }
+                    AnalyticsTracker::decrement('order_completed', 0, 1, $lockedOrder->updated_at);
                 }
             }
 
@@ -274,7 +282,7 @@ class OrderController extends Controller
             'items.*.buyer_choices' => 'nullable|array',
         ]);
 
-        $adminPhone = User::first()?->phone;
+        $adminPhone = tenant()->resolveWhatsappPhone();
         if (!$adminPhone) {
             return response()->json(['error' => 'La tienda no tiene configurado un número de WhatsApp.'], 422);
         }
@@ -345,6 +353,7 @@ class OrderController extends Controller
                 if ($hasWhatsappClicksColumn) {
                     $product->increment('whatsapp_clicks', $qty);
                 }
+                AnalyticsTracker::record('whatsapp_click', (int) $product->id, $qty);
 
                 OrderItem::create([
                     'order_id'      => $order->id,
@@ -369,6 +378,7 @@ class OrderController extends Controller
             }
 
             $order->update(['total_amount' => $total]);
+            AnalyticsTracker::record('order_whatsapp', 0, 1);
 
             return $order;
         });
