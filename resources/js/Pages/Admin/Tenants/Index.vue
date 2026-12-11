@@ -114,6 +114,7 @@ const tenantExternalUrl = (domain) => {
   if (typeof window === 'undefined') return `https://${domain}/catalogo`
   const protocol = window.location.protocol
   const port = window.location.port ? `:${window.location.port}` : ''
-  return `${protocol}//${domain}${port}/catalogo`
+  const host = domain.includes('.') ? domain : `${domain}.${window.location.hostname}`
+  return `${protocol}//${host}${port}/catalogo`
 }
 </script>

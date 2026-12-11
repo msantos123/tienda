@@ -40,9 +40,9 @@ class TenantController extends Controller
             'company_name' => $request->company_name,
         ]);
 
-        // 2. Crear el dominio dinámicamente según el host central actual (ej: id.localhost o id.tu-app.laravel.run)
+        // 2. Registrar el subdominio del tenant (requerido por InitializeTenancyByDomainOrSubdomain)
         $tenant->domains()->create([
-            'domain' => $request->id . '.' . $request->getHost(),
+            'domain' => $request->id,
         ]);
 
         // 3. Inicializar contexto del tenant para crear el usuario admin

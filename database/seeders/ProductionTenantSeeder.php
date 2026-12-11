@@ -51,6 +51,10 @@ class ProductionTenantSeeder extends Seeder
                 'company_name' => $data['company_name'],
             ]);
 
+            $tenant->domains()->firstOrCreate([
+                'domain' => $data['id'],
+            ]);
+
             // Inicializar para crear el administrador dentro de su base de datos/esquema
             tenancy()->initialize($tenant);
 
