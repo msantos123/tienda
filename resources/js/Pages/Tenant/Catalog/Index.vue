@@ -205,6 +205,23 @@
         <!-- Contenido principal -->
         <main class="flex-1 min-w-0">
 
+          <!-- Banner de campaña / filtro activo -->
+          <div v-if="activeCategoryObj || activeSubcategoryObj" class="mb-4 bg-gradient-to-r from-indigo-950/60 via-slate-900 to-slate-900 border border-indigo-500/20 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0 flex-wrap">
+              <span class="text-xs font-semibold text-slate-400">Mostrando:</span>
+              <span v-if="activeCategoryObj" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
+                {{ activeCategoryObj.name }}
+              </span>
+              <span v-if="activeCategoryObj && activeSubcategoryObj" class="text-slate-600 text-xs">›</span>
+              <span v-if="activeSubcategoryObj" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-600/20 text-cyan-300 border border-cyan-500/30">
+                {{ activeSubcategoryObj.name }}
+              </span>
+            </div>
+            <button @click="clearFilters" class="text-xs font-semibold text-slate-400 hover:text-white transition shrink-0">
+              Ver todo
+            </button>
+          </div>
+
           <!-- Barra info + ordenamiento -->
           <div class="flex items-center justify-between mb-4 gap-3">
             <p class="text-sm text-slate-400 shrink-0">
@@ -251,28 +268,31 @@
                 <div v-else class="w-full h-full flex items-center justify-center">
                   <svg class="w-10 h-10 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 </div>
-                <div v-if="product.stock === 0" class="absolute inset-0 bg-black/60 flex items-center justify-center">
-                  <span class="px-3 py-1 bg-slate-900/90 text-rose-400 text-xs font-bold rounded-full border border-rose-900">Agotado</span>
+                <div v-if="product.stock === 0" class="absolute inset-0 bg-black/65 backdrop-blur-[1px] flex items-center justify-center z-10">
+                  <span class="px-3 py-1 bg-slate-900/95 text-rose-400 text-xs font-bold rounded-full border border-rose-800/80 shadow">Agotado</span>
                 </div>
-                <div v-if="product.sale_price && product.show_price" class="absolute top-2 left-2 px-2 py-0.5 bg-rose-500 text-white text-[10px] font-bold rounded-full shadow">OFERTA</div>
-                <div v-if="product.video_url" class="absolute bottom-2 left-2 px-2 py-0.5 bg-black/65 backdrop-blur-sm border border-pink-500/40 text-pink-300 text-[10px] font-bold rounded-full flex items-center gap-1 shadow">
+                <div v-if="product.stock > 0 && product.sale_price && product.show_price" class="absolute top-2 left-2 px-2 py-0.5 bg-rose-500 text-white text-[10px] font-extrabold rounded-full shadow">
+                  {{ discountPercent(product) > 0 ? `-${discountPercent(product)}%` : 'OFERTA' }}
+                </div>
+                <div v-if="product.stock > 0 && product.video_url" class="absolute bottom-2 left-2 px-2 py-0.5 bg-black/70 backdrop-blur-sm border border-pink-500/40 text-pink-300 text-[10px] font-bold rounded-full flex items-center gap-1 shadow">
                   <svg class="w-2.5 h-2.5 text-pink-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                   Video
                 </div>
                 
                 <!-- Insignias de Vistas y Me gusta -->
-                <div class="absolute top-2 right-2 flex flex-col gap-1.5 items-end">
-                  <div v-if="product.views > 0" class="px-1.5 py-0.5 bg-black/50 backdrop-blur-sm text-white text-[10px] font-semibold rounded-md flex items-center gap-1 shadow">
+                <div class="absolute top-2 right-2 flex flex-col gap-1.5 items-end z-20">
+                  <div v-if="product.views > 0" class="px-1.5 py-0.5 bg-black/55 backdrop-blur-sm text-white text-[10px] font-semibold rounded-md flex items-center gap-1 shadow">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     {{ product.views }}
                   </div>
                   <button 
                     @click.prevent="toggleLike(product)"
-                    class="w-7 h-7 bg-black/50 hover:bg-black/70 backdrop-blur-sm rounded-full flex items-center justify-center transition shadow"
+                    class="h-7 px-2 bg-black/55 hover:bg-black/75 backdrop-blur-sm rounded-full flex items-center justify-center gap-1 transition shadow"
                     :class="{'text-rose-500': isLiked(product.id), 'text-white': !isLiked(product.id)}"
                     title="Me gusta"
                   >
-                    <svg class="w-4 h-4" :fill="isLiked(product.id) ? 'currentColor' : 'none'" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                    <svg class="w-3.5 h-3.5 shrink-0" :fill="isLiked(product.id) ? 'currentColor' : 'none'" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                    <span v-if="product.likes > 0" class="text-[10px] font-bold">{{ product.likes }}</span>
                   </button>
                 </div>
               </a>
@@ -280,7 +300,9 @@
               <!-- Info -->
               <div class="p-3 flex-1 flex flex-col">
                 <a :href="productUrl(product.slug)" class="block flex-1">
-                  <p class="text-[10px] font-medium text-indigo-400 uppercase tracking-wider truncate">{{ product.category?.name }}</p>
+                  <p class="text-[10px] font-medium text-indigo-400 uppercase tracking-wider truncate">
+                    {{ product.category?.name }}<span v-if="product.subcategory" class="text-cyan-400"> · {{ product.subcategory.name }}</span>
+                  </p>
                   <h3 class="text-white font-semibold text-sm leading-tight mt-0.5 line-clamp-2">{{ product.name }}</h3>
                   <div class="mt-2 flex items-baseline gap-2">
                     <template v-if="product.show_price">
@@ -293,16 +315,26 @@
                   </div>
                 </a>
 
-                <!-- Botón con feedback visual -->
-                <button
-                  v-if="product.stock > 0"
-                  @click="handleAddToCart(product)"
-                  :class="['mt-3 w-full py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5', addedProductIds.has(product.id) ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-indigo-600 text-white']"
-                >
-                  <svg v-if="!addedProductIds.has(product.id)" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                  <svg v-else class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                  {{ addedProductIds.has(product.id) ? '¡Añadido!' : 'Añadir' }}
-                </button>
+                <!-- Botón con feedback visual o selector de opciones si tiene atributos obligatorios -->
+                <template v-if="product.stock > 0">
+                  <a
+                    v-if="requiresOptions(product)"
+                    :href="productUrl(product.slug)"
+                    class="mt-3 w-full py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                    Elegir opciones
+                  </a>
+                  <button
+                    v-else
+                    @click="handleAddToCart(product)"
+                    :class="['mt-3 w-full py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5', addedProductIds.has(product.id) ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-indigo-600 text-white']"
+                  >
+                    <svg v-if="!addedProductIds.has(product.id)" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                    <svg v-else class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                    {{ addedProductIds.has(product.id) ? '¡Añadido!' : 'Añadir' }}
+                  </button>
+                </template>
 
                 <!-- Agotado: consultar vía WhatsApp -->
                 <div v-else class="mt-3 w-full text-xs font-bold rounded-xl overflow-hidden">
@@ -382,12 +414,37 @@ const props = defineProps({
   products: Object,
   categories: Array,
   subcategories: { type: Array, default: () => [] },
+  requiredOptionCategoryIds: { type: Array, default: () => [] },
   priceRange: Object,
   filters: Object,
   adminPhone: String,
   catalogVisits: Number,
   seo: Object,
 })
+
+const activeCategoryObj = computed(() => {
+  if (!props.filters?.category) return null
+  return props.categories.find(c => c.slug === props.filters.category) || null
+})
+
+const activeSubcategoryObj = computed(() => {
+  if (!props.filters?.subcategory) return null
+  return props.subcategories.find(s =>
+    s.slug === props.filters.subcategory &&
+    (!activeCategoryObj.value || s.category_id === activeCategoryObj.value.id)
+  ) || null
+})
+
+const discountPercent = (product) => {
+  const price = Number(product.price || 0)
+  const sale = Number(product.sale_price || 0)
+  if (!price || !sale || sale >= price) return 0
+  return Math.round(((price - sale) / price) * 100)
+}
+
+const requiresOptions = (product) => {
+  return props.requiredOptionCategoryIds.includes(Number(product.category_id))
+}
 
 const { addToCart, isCartOpen, totalItemsCount } = useCart()
 

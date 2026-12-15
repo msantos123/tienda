@@ -97,6 +97,15 @@ class CatalogController extends Controller
             ? Subcategory::orderBy('name')->get(['id', 'category_id', 'name', 'slug'])
             : collect();
 
+        $requiredOptionCategoryIds = DB::table('category_attribute as ca')
+            ->join('attributes as a', 'a.id', '=', 'ca.attribute_id')
+            ->where('ca.is_required', true)
+            ->whereIn('a.type', ['select', 'textarea'])
+            ->distinct()
+            ->pluck('ca.category_id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
         // Rango de precios global para el slider
         $priceRange = [
             'min' => (float) Product::where('status', true)->min('price') ?? 0,
@@ -172,14 +181,15 @@ class CatalogController extends Controller
         $filtersPayload['subcategory'] = $subcategorySlug;
 
         return Inertia::render('Tenant/Catalog/Index', [
-            'products'      => $products,
-            'categories'    => $categories,
-            'subcategories' => $subcategories,
-            'priceRange'    => $priceRange,
-            'filters'       => $filtersPayload,
-            'adminPhone'    => $adminPhone,
-            'catalogVisits' => $catalogVisits,
-            'seo'           => $seo,
+            'products'                  => $products,
+            'categories'                => $categories,
+            'subcategories'             => $subcategories,
+            'requiredOptionCategoryIds' => $requiredOptionCategoryIds,
+            'priceRange'                => $priceRange,
+            'filters'                   => $filtersPayload,
+            'adminPhone'                => $adminPhone,
+            'catalogVisits'             => $catalogVisits,
+            'seo'                       => $seo,
         ])->withViewData(['seo' => $seo]);
     }
 
@@ -263,10 +273,24 @@ class CatalogController extends Controller
             'site_name'   => $companyName,
         ];
 
+        // Productos relacionados (prioriza misma subcategoría y completa con la misma categoría)
+        $relatedProducts = Product::with('category')
+            ->where('status', true)
+            ->where('id', '!=', $product->id)
+            ->where('category_id', $product->category_id)
+            ->when($product->subcategory_id, function ($q) use ($product) {
+                $q->orderByRaw('CASE WHEN subcategory_id = ? THEN 0 ELSE 1 END', [(int) $product->subcategory_id]);
+            })
+            ->orderByRaw('CASE WHEN stock > 0 THEN 0 ELSE 1 END')
+            ->latest()
+            ->take(4)
+            ->get(['id', 'category_id', 'subcategory_id', 'name', 'slug', 'price', 'sale_price', 'show_price', 'stock', 'images', 'video_url']);
+
         return Inertia::render('Tenant/Catalog/Show', [
             'product'         => $product,
             'adminPhone'      => $adminPhone,
             'buyerAttributes' => $buyerAttributes,
+            'relatedProducts' => $relatedProducts,
             'seo'             => $seo,
         ])->withViewData(['seo' => $seo]);
     }

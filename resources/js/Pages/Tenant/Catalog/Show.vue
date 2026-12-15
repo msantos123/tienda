@@ -75,17 +75,19 @@
                 ></iframe>
               </div>
 
-              <!-- TikTok Embed (Player iframe oficial compatible con SPA + botón externo) -->
-              <div v-else-if="item.type === 'video' && item.videoType === 'tiktok' && item.tiktokId" class="w-full h-full bg-black relative flex items-center justify-center">
-                <iframe
-                  :key="`tt-${item.tiktokId}`"
-                  :src="`https://www.tiktok.com/player/v1/${item.tiktokId}?rel=0`"
-                  title="Video de TikTok"
-                  frameborder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                  allowfullscreen
-                  class="w-full h-full"
-                ></iframe>
+              <!-- TikTok Embed (Player iframe oficial compatible con SPA + marco vertical en PC) -->
+              <div v-else-if="item.type === 'video' && item.videoType === 'tiktok' && item.tiktokId" class="w-full h-full bg-gradient-to-b from-slate-950 via-black to-slate-950 relative flex items-center justify-center">
+                <div class="h-full w-full max-w-[340px] sm:max-w-[360px] aspect-[9/16] bg-black overflow-hidden relative">
+                  <iframe
+                    :key="`tt-${item.tiktokId}`"
+                    :src="`https://www.tiktok.com/player/v1/${item.tiktokId}?rel=0`"
+                    title="Video de TikTok"
+                    frameborder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                    allowfullscreen
+                    class="w-full h-full"
+                  ></iframe>
+                </div>
                 <a
                   :href="item.url"
                   target="_blank"
@@ -445,6 +447,52 @@
         <div class="h-4 lg:hidden"></div>
       </div>
       </div>
+
+      <!-- ── PRODUCTOS RELACIONADOS ── -->
+      <section v-if="relatedProducts && relatedProducts.length > 0" class="mt-10 lg:mt-14 px-4 sm:px-0">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base sm:text-lg font-extrabold text-white">También te puede interesar</h2>
+          <a
+            v-if="product.category"
+            :href="`${catalogUrl}?category=${product.category.slug}`"
+            class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition"
+          >
+            Ver más →
+          </a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <a
+            v-for="rel in relatedProducts"
+            :key="rel.id"
+            :href="route('tenant.catalog.show', { slug: rel.slug })"
+            class="group bg-slate-900 border border-slate-800 hover:border-indigo-600/60 rounded-2xl overflow-hidden transition flex flex-col"
+          >
+            <div class="aspect-square bg-slate-800 relative overflow-hidden">
+              <img
+                v-if="rel.images && rel.images.length > 0"
+                :src="rel.image_urls?.[0] || `/storage/${rel.images[0]}`"
+                :alt="rel.name"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+              <div v-else class="w-full h-full flex items-center justify-center text-slate-700">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </div>
+              <div v-if="rel.stock === 0" class="absolute inset-0 bg-black/60 flex items-center justify-center">
+                <span class="px-2 py-0.5 bg-slate-900/90 text-rose-400 text-[10px] font-bold rounded-full">Agotado</span>
+              </div>
+            </div>
+            <div class="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
+              <h3 class="text-white font-semibold text-xs sm:text-sm line-clamp-2 leading-tight">{{ rel.name }}</h3>
+              <div class="mt-2">
+                <span v-if="rel.show_price" class="text-indigo-400 font-bold text-xs sm:text-sm">
+                  Bs. {{ Number(rel.sale_price || rel.price).toFixed(2) }}
+                </span>
+                <span v-else class="text-[10px] font-bold text-indigo-400 uppercase">A Cotizar</span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </section>
     </main>
 
     <!-- ── BARRA DE ACCIONES FIJA (solo móvil/tablet) ── -->
@@ -528,6 +576,7 @@ const props = defineProps({
   product: Object,
   adminPhone: String,
   buyerAttributes: { type: Array, default: () => [] },
+  relatedProducts: { type: Array, default: () => [] },
   seo: Object,
 })
 
