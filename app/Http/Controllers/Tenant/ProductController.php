@@ -76,12 +76,13 @@ class ProductController extends Controller
 
         DB::beginTransaction();
         try {
-            // Handle image upload
+            // Handle image uploads (hasta 2 fotos)
             $images = [];
             if ($request->hasFile('image')) {
-                // Usamos el disco por defecto (S3 en Laravel Cloud, public en local)
-                $path = $request->file('image')->storePublicly('products');
-                $images[] = $path; // We keep it as an array to respect the JSON column design
+                $images[] = $request->file('image')->storePublicly('products');
+            }
+            if ($request->hasFile('image_2')) {
+                $images[] = $request->file('image_2')->storePublicly('products');
             }
 
             // Create the main product
@@ -261,17 +262,31 @@ class ProductController extends Controller
 
         DB::beginTransaction();
         try {
-            // Handle image upload
-            $images = $product->images ?? [];
+            // Handle image uploads (hasta 2 fotos)
+            $existingImages = is_array($product->images) ? $product->images : [];
+            $primaryImage = $existingImages[0] ?? null;
+            $secondaryImage = $existingImages[1] ?? null;
+
             if ($request->hasFile('image')) {
-                // Delete old image if it exists
-                if (!empty($images) && isset($images[0])) {
-                    Storage::delete($images[0]);
+                if ($primaryImage) {
+                    Storage::delete($primaryImage);
                 }
-                
-                $path = $request->file('image')->storePublicly('products');
-                $images = [$path]; // Replace with new image
+                $primaryImage = $request->file('image')->storePublicly('products');
             }
+
+            if ($request->boolean('remove_image_2') && $secondaryImage) {
+                Storage::delete($secondaryImage);
+                $secondaryImage = null;
+            }
+
+            if ($request->hasFile('image_2')) {
+                if ($secondaryImage) {
+                    Storage::delete($secondaryImage);
+                }
+                $secondaryImage = $request->file('image_2')->storePublicly('products');
+            }
+
+            $images = array_values(array_filter([$primaryImage, $secondaryImage]));
 
             $product->update([
                 'category_id'    => $validated['category_id'],
@@ -330,8 +345,12 @@ class ProductController extends Controller
     public function destroy(Product $product)
     {
         try {
-            if (!empty($product->images) && isset($product->images[0])) {
-                Storage::delete($product->images[0]);
+            if (!empty($product->images) && is_array($product->images)) {
+                foreach ($product->images as $imgPath) {
+                    if (!empty($imgPath)) {
+                        Storage::delete($imgPath);
+                    }
+                }
             }
             
             $product->delete();

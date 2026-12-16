@@ -295,7 +295,7 @@ class OrderController extends Controller
             $requestedByProduct[$pid] = ($requestedByProduct[$pid] ?? 0) + (int) $item['quantity'];
         }
 
-        $products = Product::with('attributeValues.attribute')
+        $products = Product::with(['category', 'attributeValues.attribute'])
             ->whereIn('id', array_keys($requestedByProduct))
             ->get()
             ->keyBy('id');
@@ -327,16 +327,20 @@ class OrderController extends Controller
         $itemsWithoutPrice = [];
         $total = 0;
 
+        $firstProductId = (int) ($validated['items'][0]['product_id'] ?? 0);
+        $firstCategoryName = $products->get($firstProductId)?->category?->name;
+
         $order = DB::transaction(function () use (
             $validated,
             $products,
             $hasWhatsappClicksColumn,
+            $firstCategoryName,
             &$itemsWithPrice,
             &$itemsWithoutPrice,
             &$total
         ) {
             $order = Order::create([
-                'reference'      => 'WEB-' . strtoupper(Str::random(6)),
+                'reference'      => $this->generateCategoryReference($firstCategoryName),
                 'phone_number'   => $validated['customer_phone'] ?? null,
                 'current_status' => 'pendiente',
                 'total_amount'   => 0,
@@ -384,7 +388,8 @@ class OrderController extends Controller
         });
 
         // Generate WhatsApp Message
-        $msg = "Hola, me gustaría hacer un pedido (Ref: {$order->reference}):\n\n";
+        $origin = $request->getSchemeAndHttpHost();
+        $msg = "Hola, me gustaría hacer un pedido (*{$order->reference}*):\n\n";
 
         if (count($itemsWithPrice) > 0) {
             $msg .= "*PRODUCTOS:*\n";
@@ -401,7 +406,9 @@ class OrderController extends Controller
                         $specs = ' [' . implode(', ', $details) . ']';
                     }
                 }
-                $msg .= "- {$i['quantity']}x {$i['product']->name} (SKU: {$i['product']->sku}){$specs} - Bs. " . number_format($i['subtotal'], 2) . "\n";
+                $productLink = "{$origin}/catalogo/{$i['product']->slug}";
+                $msg .= "- {$i['quantity']}x *{$i['product']->name}*{$specs} - Bs. " . number_format($i['subtotal'], 2) . "\n";
+                $msg .= "  🔗 {$productLink}\n";
             }
             $msg .= "\n*TOTAL: Bs. " . number_format($total, 2) . "*\n\n";
         }
@@ -421,7 +428,9 @@ class OrderController extends Controller
                         $specs = ' [' . implode(', ', $details) . ']';
                     }
                 }
-                $msg .= "- {$i['quantity']}x {$i['product']->name} (SKU: {$i['product']->sku}){$specs}\n";
+                $productLink = "{$origin}/catalogo/{$i['product']->slug}";
+                $msg .= "- {$i['quantity']}x *{$i['product']->name}*{$specs}\n";
+                $msg .= "  🔗 {$productLink}\n";
             }
         }
 
@@ -431,5 +440,32 @@ class OrderController extends Controller
             'success'      => true,
             'whatsapp_url' => $whatsappUrl,
         ]);
+    }
+
+    /**
+     * Genera una referencia legible por categoría + correlativo de 4 dígitos (ej. CUA-0001).
+     */
+    private function generateCategoryReference(?string $categoryName): string
+    {
+        $clean = strtoupper((string) preg_replace('/[^a-zA-Z]/', '', Str::ascii((string) $categoryName)));
+        $prefix = strlen($clean) >= 3 ? substr($clean, 0, 3) : (strlen($clean) > 0 ? str_pad($clean, 3, 'X') : 'PED');
+
+        $existing = Order::where('reference', 'like', "{$prefix}-%")
+            ->pluck('reference');
+
+        $maxSeq = 0;
+        foreach ($existing as $ref) {
+            if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)$/', (string) $ref, $m)) {
+                $maxSeq = max($maxSeq, (int) $m[1]);
+            }
+        }
+
+        $next = $maxSeq + 1;
+        do {
+            $candidate = sprintf('%s-%04d', $prefix, $next);
+            $next++;
+        } while (Order::where('reference', $candidate)->exists());
+
+        return $candidate;
     }
 }

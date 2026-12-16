@@ -51,9 +51,11 @@ class StoreProductRequest extends FormRequest
             'stock'       => ['required', 'integer', 'min:0'],
             'show_stock'  => ['required', 'boolean'],
             'status'      => ['required', 'boolean'],
-            'attributes'  => ['nullable', 'array'],
-            'image'       => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Max 2MB
-            'video_url'   => ['nullable', 'string', 'url', 'max:500'], // TikTok
+            'attributes'     => ['nullable', 'array'],
+            'image'          => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Max 2MB
+            'image_2'        => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'], // Max 2MB
+            'remove_image_2' => ['nullable', 'boolean'],
+            'video_url'      => ['nullable', 'string', 'url', 'max:500'], // TikTok
             'facebook_url'=> ['nullable', 'string', 'url', 'max:500'],
             'youtube_url' => ['nullable', 'string', 'url', 'max:500'],
             'instagram_url'=> ['nullable', 'string', 'url', 'max:500'],
@@ -86,6 +88,8 @@ class StoreProductRequest extends FormRequest
             'attributes.*.required' => 'Este atributo es obligatorio para la categoría seleccionada.',
             'image.max' => 'La imagen no puede pesar más de 2MB.',
             'image.image' => 'El archivo debe ser una imagen válida (jpg, jpeg, png, webp).',
+            'image_2.max' => 'La segunda imagen no puede pesar más de 2MB.',
+            'image_2.image' => 'El segundo archivo debe ser una imagen válida (jpg, jpeg, png, webp).',
         ];
     }
 }

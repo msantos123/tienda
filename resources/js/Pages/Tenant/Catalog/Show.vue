@@ -865,7 +865,7 @@ const consultWhatsApp = () => {
   if (!props.adminPhone) return
   const phone = props.adminPhone.replace(/\D/g, '')
   const msg = encodeURIComponent(
-    `Hola! Me interesa el producto *${props.product.name}* (SKU: ${props.product.sku}) pero aparece agotado. ¿Cuándo estará disponible?`
+    `Hola! Me interesa el producto *${props.product.name}* pero aparece agotado.\n🔗 ${window.location.href}\n¿Cuándo estará disponible?`
   )
   window.open(`https://wa.me/${phone}?text=${msg}`, '_blank')
 }

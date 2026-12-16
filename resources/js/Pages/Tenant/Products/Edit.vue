@@ -209,24 +209,68 @@
 
         <!-- Columna Derecha: Imagen + Bloque Inventario y Precio -->
         <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-          <!-- Imagen del Producto -->
+          <!-- Imágenes del Producto (hasta 2 fotos) -->
           <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 space-y-4">
-            <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider">Imagen Principal</h2>
-            <div v-if="product.images && product.images.length > 0 && !form.image" class="relative w-full h-48 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
-              <img :src="product.image_urls?.[0] || `/storage/${product.images[0]}`" class="w-full h-full object-contain">
+            <div class="flex items-center justify-between">
+              <h2 class="text-indigo-400 text-xs font-bold uppercase tracking-wider">Imágenes del Producto (hasta 2)</h2>
+              <span class="text-[11px] text-slate-500">Máx. 2MB c/u</span>
             </div>
-            <input 
-              type="file" 
-              @input="form.image = $event.target.files[0]"
-              accept="image/*"
-              class="block w-full text-sm text-slate-400
-                file:mr-4 file:py-2.5 file:px-4
-                file:rounded-xl file:border-0
-                file:text-sm file:font-semibold
-                file:bg-indigo-600/20 file:text-indigo-400
-                hover:file:bg-indigo-600/30 cursor-pointer"
-            />
-            <p v-if="form.errors.image" class="text-rose-400 text-xs">{{ form.errors.image }}</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Foto 1 -->
+              <div class="space-y-2">
+                <p class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Foto 1 (Principal)</p>
+                <div v-if="previewImage1" class="relative w-full h-40 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
+                  <img :src="previewImage1" class="w-full h-full object-contain">
+                </div>
+                <input 
+                  type="file" 
+                  @input="onFileChange1"
+                  accept="image/*"
+                  class="block w-full text-xs text-slate-400
+                    file:mr-2 file:py-2 file:px-3
+                    file:rounded-xl file:border-0
+                    file:text-xs file:font-semibold
+                    file:bg-indigo-600/20 file:text-indigo-400
+                    hover:file:bg-indigo-600/30 cursor-pointer"
+                />
+                <p v-if="form.errors.image" class="text-rose-400 text-xs">{{ form.errors.image }}</p>
+              </div>
+
+              <!-- Foto 2 -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Foto 2 (Opcional)</p>
+                  <button
+                    v-if="previewImage2"
+                    type="button"
+                    @click="clearImage2"
+                    class="text-[11px] font-bold text-rose-400 hover:text-rose-300 transition"
+                  >
+                    Quitar
+                  </button>
+                </div>
+                <div v-if="previewImage2" class="relative w-full h-40 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
+                  <img :src="previewImage2" class="w-full h-full object-contain">
+                </div>
+                <div v-else class="w-full h-40 rounded-2xl border-2 border-dashed border-slate-800 bg-slate-950 flex items-center justify-center text-slate-600 text-xs">
+                  Sin segunda foto
+                </div>
+                <input 
+                  ref="fileInput2"
+                  type="file" 
+                  @input="onFileChange2"
+                  accept="image/*"
+                  class="block w-full text-xs text-slate-400
+                    file:mr-2 file:py-2 file:px-3
+                    file:rounded-xl file:border-0
+                    file:text-xs file:font-semibold
+                    file:bg-slate-800 file:text-slate-300
+                    hover:file:bg-slate-700 cursor-pointer"
+                />
+                <p v-if="form.errors.image_2" class="text-rose-400 text-xs">{{ form.errors.image_2 }}</p>
+              </div>
+            </div>
           </div>
 
           <!-- Bloque Inventario y Precio -->
@@ -360,9 +404,37 @@ const form = useForm({
   status: props.product.status,
   video_url: props.product.video_url || '',
   image: null,
+  image_2: null,
+  remove_image_2: false,
   attributes: {},
   _method: 'put' // Requerido por Laravel para enviar archivos en una actualización
 })
+
+const fileInput2 = ref(null)
+const previewImage1 = ref(props.product.image_urls?.[0] || (props.product.images?.[0] ? `/storage/${props.product.images[0]}` : null))
+const previewImage2 = ref(props.product.image_urls?.[1] || (props.product.images?.[1] ? `/storage/${props.product.images[1]}` : null))
+
+const onFileChange1 = (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  form.image = file
+  previewImage1.value = URL.createObjectURL(file)
+}
+
+const onFileChange2 = (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  form.image_2 = file
+  form.remove_image_2 = false
+  previewImage2.value = URL.createObjectURL(file)
+}
+
+const clearImage2 = () => {
+  form.image_2 = null
+  form.remove_image_2 = true
+  previewImage2.value = null
+  if (fileInput2.value) fileInput2.value.value = ''
+}
 
 onMounted(() => {
   if (form.category_id) {
