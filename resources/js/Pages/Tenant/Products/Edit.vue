@@ -379,6 +379,7 @@
 import { ref, onMounted } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
+import { compressImage } from '@/utils/compressImage'
 
 const props = defineProps({
   categories: Array,
@@ -414,19 +415,21 @@ const fileInput2 = ref(null)
 const previewImage1 = ref(props.product.image_urls?.[0] || (props.product.images?.[0] ? `/storage/${props.product.images[0]}` : null))
 const previewImage2 = ref(props.product.image_urls?.[1] || (props.product.images?.[1] ? `/storage/${props.product.images[1]}` : null))
 
-const onFileChange1 = (e) => {
+const onFileChange1 = async (e) => {
   const file = e.target.files[0]
   if (!file) return
-  form.image = file
-  previewImage1.value = URL.createObjectURL(file)
+  const optimized = await compressImage(file)
+  form.image = optimized
+  previewImage1.value = URL.createObjectURL(optimized)
 }
 
-const onFileChange2 = (e) => {
+const onFileChange2 = async (e) => {
   const file = e.target.files[0]
   if (!file) return
-  form.image_2 = file
+  const optimized = await compressImage(file)
+  form.image_2 = optimized
   form.remove_image_2 = false
-  previewImage2.value = URL.createObjectURL(file)
+  previewImage2.value = URL.createObjectURL(optimized)
 }
 
 const clearImage2 = () => {

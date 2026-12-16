@@ -36,6 +36,10 @@
         <svg class="w-6 h-6 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         {{ $page.props.flash.success }}
       </div>
+      <div v-if="$page.props.flash?.error" class="p-4 bg-rose-950/50 border border-rose-500/30 text-rose-300 rounded-2xl flex items-center gap-3 text-sm">
+        <svg class="w-6 h-6 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        {{ $page.props.flash.error }}
+      </div>
 
       <!-- Selector de modo -->
       <div class="bg-slate-900/60 border border-slate-800 rounded-3xl p-1.5 flex gap-1 max-w-md">
@@ -555,6 +559,7 @@
 import { ref, watch, computed, reactive } from 'vue'
 import { Link, useForm, router } from '@inertiajs/vue3'
 import axios from 'axios'
+import { compressImage } from '@/utils/compressImage'
 
 const props = defineProps({
   categories: { type: Array, required: true }
@@ -599,19 +604,21 @@ const slugManuallyEdited = ref(false)
 const triggerFileInput = (dummy) => fileInputSingle.value?.click()
 const triggerFileInputSecond = () => fileInputSecond.value?.click()
 
-const processFile = (file) => {
+const processFile = async (file) => {
   if (!file) return
-  form.image = file
+  const optimized = await compressImage(file)
+  form.image = optimized
   const reader = new FileReader()
   reader.onload = e => { imagePreview.value = e.target.result }
-  reader.readAsDataURL(file)
+  reader.readAsDataURL(optimized)
 }
-const processFileSecond = (file) => {
+const processFileSecond = async (file) => {
   if (!file) return
-  form.image_2 = file
+  const optimized = await compressImage(file)
+  form.image_2 = optimized
   const reader = new FileReader()
   reader.onload = e => { imagePreviewSecond.value = e.target.result }
-  reader.readAsDataURL(file)
+  reader.readAsDataURL(optimized)
 }
 const onFileSelectedSingle = e => processFile(e.target.files[0])
 const onFileSelectedSecond = e => processFileSecond(e.target.files[0])
@@ -686,22 +693,20 @@ const removeVariant = (i) => variants.splice(i, 1)
 
 const triggerVariantFileInput = (i) => variantFileInputs.value[i]?.click()
 
-const onVariantFileSelected = (e, i) => {
-  const file = e.target.files[0]
+const setVariantImage = async (file, i) => {
   if (!file) return
-  variants[i].image = file
+  const optimized = await compressImage(file)
+  variants[i].image = optimized
   const reader = new FileReader()
   reader.onload = ev => { variants[i].preview = ev.target.result }
-  reader.readAsDataURL(file)
+  reader.readAsDataURL(optimized)
 }
+const onVariantFileSelected = (e, i) => setVariantImage(e.target.files[0], i)
 const handleVariantDrop = (e, i) => {
   variants[i].dragOver = false
   const file = e.dataTransfer.files[0]
   if (file && file.type.startsWith('image/')) {
-    variants[i].image = file
-    const reader = new FileReader()
-    reader.onload = ev => { variants[i].preview = ev.target.result }
-    reader.readAsDataURL(file)
+    setVariantImage(file, i)
   }
 }
 const removeVariantImage = (i) => {
@@ -748,9 +753,13 @@ const submitBulk = () => {
     if (v.image) data.append(`variants[${i}][image]`, v.image)
   })
 
-  bulkForm.transform(() => ({})) // reset transform
+  bulkForm.clearErrors()
   router.post(route('tenant.products.bulk'), data, {
     onStart: () => { bulkForm.processing = true },
+    onError: (errors) => {
+      bulkForm.setError(errors)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
     onFinish: () => { bulkForm.processing = false },
     preserveScroll: true,
   })
